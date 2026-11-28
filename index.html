@@ -97,6 +97,13 @@ b{font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--blood);flex:none}
 .dot.on{background:var(--mint)}
 
+.pk-t{font:400 34px/1.1 var(--f-disp);letter-spacing:-1px}
+.pk{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:rgba(4,18,18,.5)}
+button.pk:active{transform:translateY(1px)}
+.pk.on{border-color:var(--brass);background:rgba(217,169,79,.13)}
+.pk b{font:400 21px/1.2 var(--f-disp)}
+.pk-hp{font-size:13px;color:var(--brass);font-weight:600;align-self:center}
+.pk-d{grid-column:1 / -1;font-size:14px;line-height:1.5;color:#d8e6df}
 /* ── 게임: 상단 바 ── */
 .bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 4px;font-size:13px;color:var(--sage)}
 .bar .room{font:400 14px/1 var(--f-west);letter-spacing:1.5px;color:var(--brass);padding:8px 4px}
@@ -609,25 +616,42 @@ try{
     opts = opts || {};
     seats = shuffle(seats.slice());
     var roles = shuffle(ROLESET[n].slice());
-    var chars = shuffle(Object.keys(CHARS)).slice(0, n);
+    var pick = opts.pick > 1 ? opts.pick : 1; // 캐릭터 후보 수 (2면 둘 중 하나를 고른다)
+    var chars = shuffle(Object.keys(CHARS));
     var S = {
       gid: opts.gid || ('g' + Date.now().toString(36) + rnd(1e6).toString(36)),
-      v: 0, phase: 'play', opts: { draw: opts.draw || 3 },
+      v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick },
       P: [], deck: shuffle(CARDS.map(function (c) { return c.id; })), disc: [],
       turn: 0, tn: 1, bangs: 0, st: [], log: [], ln: 0, win: null, sus: []
     };
     seats.forEach(function (s, i) {
-      var role = roles[i], ch = chars[i], max = CHARS[ch].hp + (role === 'sheriff' ? 1 : 0);
-      S.P.push({ id: s.id, name: s.name, bot: !!s.bot, role: role, ch: ch, hp: max, max: max, hand: [], tab: [], alive: true, shown: role === 'sheriff' });
-      S.sus.push(0);
+      var role = roles[i], co = chars.slice(i * pick, i * pick + pick);
+      var p = { id: s.id, name: s.name, bot: !!s.bot, role: role, ch: null, hp: 0, max: 0, hand: [], tab: [], alive: true, shown: role === 'sheriff' };
+      if (pick === 1 || p.bot) setChar(p, co[rnd(co.length)]); else p.co = co;
+      S.P.push(p); S.sus.push(0);
       if (role === 'sheriff') S.turn = i;
     });
+    if (S.P.every(function (p) { return p.ch; })) begin(S);
+    return S;
+  }
+  function setChar(p, ch) { p.ch = ch; p.max = CHARS[ch].hp + (p.role === 'sheriff' ? 1 : 0); p.hp = p.max; delete p.co; }
+  function begin(S) {
+    S.phase = 'play';
     S.P.forEach(function (p, i) { give(S, i, p.hp); });
     log(S, 'info', '게임 시작 — 보안관은 ' + S.P[S.turn].name + '. 턴마다 카드 ' + S.opts.draw + '장을 뽑습니다');
     S.st = [{ t: 'turn', s: S.turn, ph: 'dyn' }];
     log(S, 'turn', S.P[S.turn].name + '의 턴', { s: S.turn });
     run(S);
-    return S;
+  }
+  // 캐릭터 고르기 단계: ch를 주면 그 캐릭터, 안 주면 후보 중 무작위
+  function chooseChar(S, seat, ch) {
+    var p = S.P[seat];
+    if (S.phase !== 'pick' || !p || !p.co) return bad('지금은 고를 수 없습니다');
+    if (ch == null) ch = p.co[rnd(p.co.length)];
+    if (p.co.indexOf(ch) < 0) return bad('고를 수 없는 캐릭터입니다');
+    setChar(p, ch);
+    if (S.P.every(function (q) { return q.ch; })) begin(S);
+    return OK;
   }
 
   function endTurn(S) {
@@ -1177,7 +1201,7 @@ try{
   return {
     KIND: KIND, CARDS: CARDS, CHARS: CHARS, ROLES: ROLES, ROLESET: ROLESET, MINP: MINP, MAXP: MAXP,
     SUITL: SUITL, RANKL: RANKL,
-    newGame: newGame, act: act, run: run, pending: pending, playInfo: playInfo, legalActions: legalActions,
+    newGame: newGame, chooseChar: chooseChar, act: act, run: run, pending: pending, playInfo: playInfo, legalActions: legalActions,
     dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
     tabCard: tabCard, weaponCard: weaponCard, kindOf: kindOf, cardName: cardName, cardFace: cardFace,
     winner: winner, setRng: setRng, rnd: rnd, shuffle: shuffle
@@ -1587,7 +1611,7 @@ try{
     return uniqueNames(seats);
   }
   function launch(seats) {
-    var T = E.newGame(seats, { draw: DRAW });
+    var T = E.newGame(seats, { draw: DRAW, pick: 2 });
     T.host = my.pid; T.drv = null; T.ep = nextEp();
     for (var i = 0; i < T.P.length; i++) if (T.P[i].id === my.pid) T.drv = i;
     commit(T);
@@ -1740,7 +1764,7 @@ try{
     var scr = !room ? 'home' : (S && (S.phase === 'play' || S.phase === 'over')) ? 'game' : 'lobby';
     ['home', 'lobby', 'game'].forEach(function (id) { $(id).classList.toggle('on', id === scr); });
     if (scr === 'home') { if (curScr !== 'home') renderHome(); }
-    else { if (curScr === 'home') $('home').innerHTML = ''; if (scr === 'lobby') renderLobby(); else renderGame(); }
+    else { if (curScr === 'home') $('home').innerHTML = ''; if (scr === 'lobby') { if (S && S.phase === 'pick') renderPick(); else renderLobby(); } else renderGame(); }
     curScr = scr;
     renderSheet();
   }
@@ -1795,6 +1819,28 @@ try{
       btn(!opening ? '초대 링크 보내기' : (blocked || typeof Paho === 'undefined') ? '여기서는 온라인 대전 불가' : '방을 여는 중…', 'share', 'pri', opening) + netLine() +
       '<ul class="plist">' + rows + '</ul>' + ctl +
       '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="leave">방 나가기</button></div>';
+  }
+
+  // 캐릭터 고르기: 각자 후보 2명 중 1명. 모두 고르면 게임이 시작된다.
+  function renderPick() {
+    var me = mySeat(), p = me >= 0 ? S.P[me] : null, h = '', done = S.P.filter(function (q) { return q.ch; }).length;
+    h += '<div class="lob-h"><small>' + (room.local ? '연습' : '방 ' + esc(room.code)) + '</small><h2 class="pk-t">캐릭터 고르기</h2></div>';
+    if (p) {
+      h += '<div class="bigrole">' + roleTag(p, 'me-role') + '<span class="note">' + RO[p.role].goal + '</span></div>';
+      if (p.co) {
+        h += '<p class="note">둘 중 한 명을 고르세요. 다른 사람에게는 모두 고른 뒤에 공개됩니다.</p>';
+        h += p.co.map(function (c) {
+          return '<button class="pk" data-act="pickch:' + c + '"><b>' + CH[c].n + '</b><span class="pk-hp">생명 ' + (CH[c].hp + (p.role === 'sheriff' ? 1 : 0)) + '</span><span class="pk-d">' + CH[c].d + '</span></button>';
+        }).join('');
+      } else h += '<div class="pk on"><b>' + CH[p.ch].n + '</b><span class="pk-hp">생명 ' + p.max + '</span><span class="pk-d">' + CH[p.ch].d + '</span></div><p class="note">골랐습니다. 다른 사람을 기다리는 중…</p>';
+    } else h += '<p class="note">관전 중입니다. 모두 캐릭터를 고르면 게임이 시작됩니다.</p>';
+    h += '<ul class="plist">' + S.P.map(function (q) {
+      return '<li><span class="dot ' + (q.ch ? 'on' : '') + '"></span><span class="nm">' + esc(q.name) + '</span>' + (q.bot ? '<span class="tag">봇</span>' : '') +
+        (q.role === 'sheriff' ? '<span class="tag host">보안관</span>' : '') + '<span class="tag">' + (q.ch ? '선택 완료' : (isOn(q) ? '고르는 중' : '끊김')) + '</span></li>';
+    }).join('') + '</ul><p class="note">' + done + '/' + S.P.length + '명 선택</p>';
+    if (isHost() && done < S.P.length) h += btn('안 고른 사람은 무작위로 정하고 시작', 'pickrest');
+    h += '<div class="foot"><button class="link" data-act="help">규칙·캐릭터 보기</button><button class="link" data-act="leave">' + (room.local ? '연습 끝내기' : '방 나가기') + '</button></div>';
+    $('lobby').innerHTML = h;
   }
 
   function tilePos(m) { // 원탁 배치: 왼쪽 열은 아래→위, (홀수면 맨 위 가운데 1칸), 오른쪽 열은 위→아래
@@ -2082,6 +2128,7 @@ try{
       '<li><b>뽑기</b> — 덱에서 <b>' + DRAW + '장</b>. (원래 규칙은 2장이고, 이 방은 3장 하우스 룰입니다)</li>' +
       '<li><b>사용</b> — 카드를 원하는 만큼 씁니다. 「뱅!」만 한 턴에 1장.</li>' +
       '<li><b>정리</b> — 손패가 현재 생명보다 많으면 넘는 만큼 버립니다.</li></ol>' +
+      '<h3>캐릭터</h3><p>게임을 시작하면 각자 캐릭터 후보 2명을 받아 1명을 고릅니다. 모두 고르면 한꺼번에 공개되고 게임이 시작됩니다.</p>' +
       '<h3>거리와 사거리</h3><p>거리는 살아 있는 사람 기준의 자리 간격입니다(양옆이 1). 「뱅!」은 무기 사거리 안의 상대만 쏠 수 있고, 무기가 없으면 사거리 1입니다. 야생마는 나를 1만큼 멀게, 조준경은 남을 1만큼 가깝게 만듭니다. 화면의 상대 타일은 원탁 순서로, 왼쪽 아래가 내 다음 차례이고 시계 방향으로 돕니다.</p>' +
       '<h3>자동으로 처리되는 것</h3><ul>' +
       '<li>낼 수 있는 카드가 없으면 묻지 않고 바로 맞습니다.</li>' +
@@ -2140,6 +2187,12 @@ try{
       case 'unbot': if (me >= 0) admin(function (T) { T.P[me].bot = false; }, function (X) { return !X.P[me] || X.P[me].id !== my.pid || !X.P[me].bot; }); break;
       case 'tobot': ui.sheet = null; arg = +arg; admin(function (T) { T.P[arg].bot = true; }, function (X) { return X.P[arg].bot; }); break;
       case 'claim': ui.sheet = null; arg = +arg; admin(function (T) { T.P[arg].id = my.pid; T.P[arg].bot = false; }, function (X) { return X.P[arg].id === my.pid && !X.P[arg].bot; }); break;
+      case 'pickch':
+        if (me >= 0) admin(function (T) { E.chooseChar(T, me, arg); }, function (X) { return X.phase !== 'pick' || !X.P[me] || !!X.P[me].ch; });
+        break;
+      case 'pickrest':
+        admin(function (T) { T.P.forEach(function (q, i) { if (!q.ch && T.phase === 'pick') E.chooseChar(T, i); }); }, function (X) { return X.phase !== 'pick'; });
+        break;
       case 'unsel': ui.sel = null; renderGame(); break;
       case 'use': send({ a: 'play', c: ui.sel }); break;
       case 'end':
