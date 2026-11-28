@@ -1419,8 +1419,8 @@ try{
   // 음원 파일 없이 브라우저에서 바로 합성한다. 첫 터치 뒤에만 소리가 난다(브라우저 정책).
   var Sfx = (function () {
     var ctx = null, muted = LS.get('mute') === '1', noiseBuf = null;
-    function ac() {
-      if (muted) return null;
+    function ac() { return muted ? null : raw(); }
+    function raw() {
       try {
         if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
         if (ctx.state === 'suspended') ctx.resume();
@@ -1456,7 +1456,62 @@ try{
       alarm: function (a) { tone('square', 620, 620, 0.09, 0.09, a); tone('square', 620, 620, 0.09, 0.09, (a || 0) + 0.14); },
       win: function (a) { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.16, (a || 0) + i * 0.13); }); }
     };
+    // ── 배경음악: 직접 지은 서부풍 반복 선율(D단조)을 실시간으로 합성한다. 음원 파일·저작권 걱정 없음 ──
+    var bgm = LS.get('bgm') !== '0', mg = null, timer = 0, step = 0, nextT = 0, STEP = 0.15;
+    var hz = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+    var BARS = [ // [베이스 음, 기타 화음]
+      [38, [50, 57, 62, 65]], [38, [50, 57, 62, 65]], [41, [53, 57, 60, 65]], [36, [48, 55, 60, 64]],
+      [38, [50, 57, 62, 65]], [34, [46, 53, 58, 62]], [33, [45, 52, 57, 61]], [38, [50, 57, 62, 65]]];
+    var LEAD = [ // 휘파람 선율: [마디, 시작 칸, 음, 길이 칸]
+      [0, 0, 69, 6], [0, 6, 74, 2], [0, 8, 77, 8], [1, 0, 76, 4], [1, 4, 74, 4], [1, 8, 69, 8],
+      [2, 0, 72, 6], [2, 6, 77, 2], [2, 8, 81, 8], [3, 0, 79, 4], [3, 4, 76, 4], [3, 8, 72, 8],
+      [4, 0, 69, 6], [4, 6, 74, 2], [4, 8, 77, 6], [4, 14, 76, 2], [5, 0, 74, 4], [5, 4, 70, 4], [5, 8, 74, 8],
+      [6, 0, 73, 8], [6, 8, 76, 4], [6, 12, 69, 4], [7, 0, 74, 12]];
+    function pluck(c, t, f, vol, dur) { // 퉁기는 기타·베이스
+      var o = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * 6, t); fl.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(fl); fl.connect(g); g.connect(mg); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function whistle(c, t, f, dur) {
+      var o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f; l.frequency.value = 5.5; lg.gain.value = f * 0.012; l.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.06); g.gain.setValueAtTime(0.16, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(mg); o.start(t); l.start(t); o.stop(t + dur + 0.02); l.stop(t + dur + 0.02);
+    }
+    function shake(c, t, vol) {
+      if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      var n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 5000; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      n.connect(f); f.connect(g); g.connect(mg); n.start(t); n.stop(t + 0.07);
+    }
+    function schedule() {
+      var c = ctx; if (!c || !mg) return;
+      if (nextT < c.currentTime) nextT = c.currentTime + 0.05;
+      while (nextT < c.currentTime + 0.4) {
+        var bar = Math.floor(step / 16) % 8, loop = Math.floor(step / 128), k = step % 16, B = BARS[bar], t = nextT;
+        if (k === 0 || k === 8) pluck(c, t, hz(B[0]), 0.3, 0.5);
+        if (k === 6 || k === 14) pluck(c, t, hz(B[0] + 7), 0.18, 0.3);
+        if (k === 4 || k === 12) B[1].forEach(function (m, i) { pluck(c, t + i * 0.012, hz(m), 0.07, 0.35); });
+        if (k % 4 === 0 || k % 4 === 2 || k % 4 === 3) shake(c, t, k % 4 === 0 ? 0.05 : 0.03); // 말발굽 리듬
+        if (loop % 2 === 1 || loop === 0) LEAD.forEach(function (n) { if (n[0] === bar && n[1] === k) whistle(c, t, hz(n[2]), n[3] * STEP); });
+        step++; nextT += STEP;
+      }
+    }
+    function music() { // 켜져 있으면 시작(이미 돌고 있으면 그대로)
+      if (!bgm) { if (timer) { clearInterval(timer); timer = 0; } if (mg) mg.gain.value = 0; return; }
+      var c = raw(); if (!c) return;
+      if (!mg) { mg = c.createGain(); mg.connect(c.destination); }
+      mg.gain.value = 0.5;
+      if (!timer) { nextT = 0; timer = setInterval(schedule, 120); schedule(); }
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      try { if (document.hidden) ctx.suspend(); else if (bgm || !muted) ctx.resume(); } catch (e) {}
+    });
     return {
+      music: music, bgmOn: function () { return bgm; },
+      toggleBgm: function () { bgm = !bgm; LS.set('bgm', bgm ? '1' : '0'); music(); return bgm; },
       play: function (name, at) { if (S[name]) S[name](at); },
       muted: function () { return muted; },
       toggle: function () { muted = !muted; LS.set('mute', muted ? '1' : '0'); if (!muted) S.tap(); return muted; }
@@ -1843,7 +1898,7 @@ try{
       '<div class="or">또는</div>' +
       '<div class="row"><div class="seg">' + [4, 5, 6, 7].map(function (n) { return '<button data-solo="' + n + '" class="' + (n === soloN ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div>' +
       '<button class="btn' + (inClaude ? ' pri' : '') + '" style="flex:1" data-act="solo">봇과 혼자 연습 (' + soloN + '인)</button></div>' +
-      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="sound">' + (Sfx.muted() ? '소리 켜기' : '소리 끄기') + '</button><span>팬이 만든 비공식 구현</span></div>';
+      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="bgm">' + (Sfx.bgmOn() ? '음악 끄기' : '음악 켜기') + '</button><button class="link" data-act="sound">' + (Sfx.muted() ? '효과음 켜기' : '효과음 끄기') + '</button><span>비공식 팬 구현</span></div>';
   }
 
   function netLine() {
@@ -2124,7 +2179,7 @@ try{
       case 'player': html = close + playerHTML(sh.d.i); break;
       case 'pick': html = close + pickHTML(sh.d.t); break;
       case 'menu':
-        html = close + '<h2>메뉴</h2>' + btn(Sfx.muted() ? '소리 켜기' : '소리 끄기', 'sound') + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
+        html = close + '<h2>메뉴</h2>' + btn(Sfx.bgmOn() ? '배경음악 끄기' : '배경음악 켜기', 'bgm') + btn(Sfx.muted() ? '효과음 켜기' : '효과음 끄기', 'sound') + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
           (S && S.P && (room.local || isHost()) ? btn('이 판을 접고 새 판 시작', 'rematch') : '') +
           (!room.local && isHost() ? btn('대기실로 돌아가기 (인원 바꾸기)', 'tolobby') : '') + btn(room.local ? '연습 끝내기' : '방 나가기', 'leave', 'red');
         break;
@@ -2242,7 +2297,8 @@ try{
         var inp = $('shareUrl');
         try { navigator.clipboard.writeText(inp.value).then(function () { toast('복사했습니다'); }, function () { inp.select(); toast('주소를 길게 눌러 복사하세요'); }); } catch (e) { inp.select(); toast('주소를 길게 눌러 복사하세요'); }
         break;
-      case 'sound': toast(Sfx.toggle() ? '소리를 껐습니다' : '소리를 켰습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
+      case 'sound': toast(Sfx.toggle() ? '효과음을 껐습니다' : '효과음을 켰습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
+      case 'bgm': toast(Sfx.toggleBgm() ? '배경음악을 켰습니다' : '배경음악을 껐습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
       case 'leave': ui.sheet = null; leave(); break;
       case 'botm': case 'botp':
         if (!isHost() || !meta) break;
@@ -2284,7 +2340,7 @@ try{
     t = t.closest && t.closest('[data-act],[data-card],[data-seat],[data-solo],[data-take],[data-back],[data-jesse],[data-x]');
     if (!t || t.disabled) return;
     var d = t.dataset;
-    Sfx.play(d.card ? 'card' : 'tap');
+    Sfx.play(d.card ? 'card' : 'tap'); Sfx.music();
     if (d.act) return onAct(d.act);
     if (d.solo) { soloN = +d.solo; var nm = $('nm'); if (nm) my.name = nm.value.trim().slice(0, 10); renderHome(); return; }
     if (!S || !S.P) return;
