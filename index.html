@@ -1415,6 +1415,67 @@ try{
   var soloN = 5, invite = null, curScr = '';
   var shown = { intro: '', over: '' }, prevHp = {}, prevHand = {}, lastLn = 0, lastPend = '', touched = false;
 
+  // ───────────────────────── 소리 ─────────────────────────
+  // 음원 파일 없이 브라우저에서 바로 합성한다. 첫 터치 뒤에만 소리가 난다(브라우저 정책).
+  var Sfx = (function () {
+    var ctx = null, muted = LS.get('mute') === '1', noiseBuf = null;
+    function ac() {
+      if (muted) return null;
+      try {
+        if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(type, f0, f1, dur, vol, at) {
+      var c = ac(); if (!c) return;
+      var t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(ftype, f0, f1, dur, vol, at) {
+      var c = ac(); if (!c) return;
+      if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      var t = c.currentTime + (at || 0), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = noiseBuf; f.type = ftype; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      n.connect(f); f.connect(g); g.connect(c.destination); n.start(t); n.stop(t + dur + 0.02);
+    }
+    var S = {
+      tap: function (a) { tone('triangle', 1100, 700, 0.045, 0.06, a); },
+      card: function (a) { noise('highpass', 2500, 6000, 0.07, 0.12, a); },
+      shot: function (a) { noise('lowpass', 5000, 300, 0.28, 0.5, a); tone('sine', 170, 45, 0.22, 0.4, a); },
+      boom: function (a) { noise('lowpass', 1800, 60, 0.9, 0.6, a); tone('sine', 90, 30, 0.7, 0.5, a); },
+      hit: function (a) { tone('sine', 140, 40, 0.2, 0.4, a); noise('lowpass', 700, 100, 0.12, 0.25, a); },
+      dodge: function (a) { noise('bandpass', 500, 3500, 0.22, 0.22, a); },
+      heal: function (a) { tone('sine', 660, 660, 0.12, 0.14, a); tone('sine', 990, 990, 0.2, 0.14, (a || 0) + 0.1); },
+      steal: function (a) { noise('bandpass', 3000, 600, 0.16, 0.2, a); },
+      death: function (a) { tone('sawtooth', 220, 55, 0.7, 0.16, a); },
+      turn: function (a) { tone('triangle', 784, 784, 0.12, 0.16, a); tone('triangle', 1175, 1175, 0.25, 0.16, (a || 0) + 0.12); },
+      alarm: function (a) { tone('square', 620, 620, 0.09, 0.09, a); tone('square', 620, 620, 0.09, 0.09, (a || 0) + 0.14); },
+      win: function (a) { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.16, (a || 0) + i * 0.13); }); }
+    };
+    return {
+      play: function (name, at) { if (S[name]) S[name](at); },
+      muted: function () { return muted; },
+      toggle: function () { muted = !muted; LS.set('mute', muted ? '1' : '0'); if (!muted) S.tap(); return muted; }
+    };
+  })();
+  function soundFor(l) {
+    switch (l.k) {
+      case 'play': var k = l.c != null ? E.kindOf(l.c) : ''; return (k === 'bang' || k === 'gatling' || (k === 'missed' && l.t != null)) ? 'shot' : 'card';
+      case 'hit': return l.boom ? 'boom' : 'hit';
+      case 'dodge': return 'dodge';
+      case 'heal': return 'heal';
+      case 'steal': return 'steal';
+      case 'death': return 'death';
+      case 'win': return 'win';
+      case 'draw': case 'flip': case 'discard': return 'card';
+    }
+    return null;
+  }
+
   // ───────────────────────── 통신 ─────────────────────────
   function Net(roomId, bi, cb) { this.root = TOPIC + roomId + '/'; this.url = BROKERS[bi]; this.cb = cb; this.c = null; this.up = false; this.dead = false; this.tries = 0; this.rt = 0; }
   Net.prototype.open = function () {
@@ -1782,7 +1843,7 @@ try{
       '<div class="or">또는</div>' +
       '<div class="row"><div class="seg">' + [4, 5, 6, 7].map(function (n) { return '<button data-solo="' + n + '" class="' + (n === soloN ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div>' +
       '<button class="btn' + (inClaude ? ' pri' : '') + '" style="flex:1" data-act="solo">봇과 혼자 연습 (' + soloN + '인)</button></div>' +
-      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><span>팬이 만든 비공식 구현</span></div>';
+      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="sound">' + (Sfx.muted() ? '소리 켜기' : '소리 끄기') + '</button><span>팬이 만든 비공식 구현</span></div>';
   }
 
   function netLine() {
@@ -2014,6 +2075,11 @@ try{
       var el = i === me ? $('me') : document.querySelector('.tile[data-seat="' + i + '"]');
       if (el) { el.classList.add(p.hp < hp0[i] ? 'hit' : 'heal'); setTimeout(function () { el.classList.remove('hit', 'heal'); }, 700); }
     });
+    if (hp0) {
+      var q = [];
+      S.log.forEach(function (l) { if (l.i > lastLn) { var sn = soundFor(l); if (sn && q[q.length - 1] !== sn) q.push(sn); } });
+      q.slice(-4).forEach(function (sn, i) { Sfx.play(sn, i * 0.22); });
+    }
     if (hp0 && me >= 0) { // 처음 그릴 때(재접속 직후)는 지난 기록을 다시 알리지 않는다
       var mineLog = null;
       S.log.forEach(function (l) {
@@ -2030,6 +2096,7 @@ try{
     var key = ctx.mine ? S.gid + ':' + S.tn + ':' + ctx.pd.kind + ':' + S.st.length : '';
     if (key && key !== lastPend) {
       $('prompt').classList.add('ping');
+      Sfx.play(ctx.pd.kind === 'play' ? 'turn' : 'alarm', 0.25);
       if (touched) { try { if (navigator.vibrate) navigator.vibrate(ctx.pd.kind === 'play' ? 40 : [40, 60, 40]); } catch (e) {} }
     }
     lastPend = key;
@@ -2057,7 +2124,7 @@ try{
       case 'player': html = close + playerHTML(sh.d.i); break;
       case 'pick': html = close + pickHTML(sh.d.t); break;
       case 'menu':
-        html = close + '<h2>메뉴</h2>' + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
+        html = close + '<h2>메뉴</h2>' + btn(Sfx.muted() ? '소리 켜기' : '소리 끄기', 'sound') + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
           (S && S.P && (room.local || isHost()) ? btn('이 판을 접고 새 판 시작', 'rematch') : '') +
           (!room.local && isHost() ? btn('대기실로 돌아가기 (인원 바꾸기)', 'tolobby') : '') + btn(room.local ? '연습 끝내기' : '방 나가기', 'leave', 'red');
         break;
@@ -2175,6 +2242,7 @@ try{
         var inp = $('shareUrl');
         try { navigator.clipboard.writeText(inp.value).then(function () { toast('복사했습니다'); }, function () { inp.select(); toast('주소를 길게 눌러 복사하세요'); }); } catch (e) { inp.select(); toast('주소를 길게 눌러 복사하세요'); }
         break;
+      case 'sound': toast(Sfx.toggle() ? '소리를 껐습니다' : '소리를 켰습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
       case 'leave': ui.sheet = null; leave(); break;
       case 'botm': case 'botp':
         if (!isHost() || !meta) break;
@@ -2216,6 +2284,7 @@ try{
     t = t.closest && t.closest('[data-act],[data-card],[data-seat],[data-solo],[data-take],[data-back],[data-jesse],[data-x]');
     if (!t || t.disabled) return;
     var d = t.dataset;
+    Sfx.play(d.card ? 'card' : 'tap');
     if (d.act) return onAct(d.act);
     if (d.solo) { soloN = +d.solo; var nm = $('nm'); if (nm) my.name = nm.value.trim().slice(0, 10); renderHome(); return; }
     if (!S || !S.P) return;
