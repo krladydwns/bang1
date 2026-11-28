@@ -51,7 +51,7 @@ b{font-weight:600}
 .tag{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mist);white-space:nowrap}.tag.host{border-color:var(--moon);color:var(--moon)}
 .note{font-size:13px;color:var(--mist)}.note.warn{color:var(--moon)}.mute{color:var(--mist);font-size:13px;opacity:.8}
 .net{font-size:12px;color:var(--mist);display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;background:var(--blood);flex:none}.dot.on{background:var(--ok)}
-.bar{flex:none;display:flex;align-items:center;gap:7px;padding:8px 10px 4px;font-size:13px;color:var(--mist)}.bar .room{font-weight:600;letter-spacing:1.5px;color:var(--moon);padding:8px 4px}.bar .ph{font:400 19px/1 var(--f-disp);color:var(--paper)}.bar .sp{flex:1}
+.bar{flex:none;display:flex;align-items:center;gap:7px;padding:8px 10px 4px;font-size:13px;color:var(--mist)}.bar .room{font-weight:600;letter-spacing:1.5px;color:var(--moon);padding:8px 4px}.bar .ph{font:400 19px/1 var(--f-disp);color:var(--paper)}.bar .sp{flex:1}.clock{font-weight:600;font-variant-numeric:tabular-nums;color:var(--moon);font-size:15px}.clock.hot{color:var(--blood);animation:blink 1s infinite}@keyframes blink{50%{opacity:.4}}
 .bar .ib{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:13px;display:inline-flex;align-items:center}
 #news{flex:none;padding:4px 14px 6px}.news{font-size:15px;font-weight:500;text-wrap:balance}.tally{font-size:12.5px;color:var(--mist);margin-top:3px;line-height:1.5}
 #tiles{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 10px}
@@ -328,7 +328,14 @@ try{
     }
   }
   function adopt(R) { var g = S && S.gid; S = R; persist(); clearTimeout(healT); if (S.gid !== g) resetUi(); afterState(); if (intents.length) pump(); }
-  function commit(T) { T.v = ((S && S.v) || 0) + 1; T.nonce = rid(6); var g = S && S.gid; S = T; persist(); if (net) net.pub('s', S, true); if (S.gid !== g) resetUi(); afterState(); }
+  var DUR = { night: 60, vote: 60 };
+  function dur(X) { return X.phase === 'day' ? ((X.cfg && X.cfg.day) || 180) : (DUR[X.phase] || 0); }
+  function stamp(T) { // 밤·낮·투표가 새로 시작되면 마감 시각을 정한다
+    if (!T.P) return;
+    var k = T.gid + ':' + phaseKey(T), d = dur(T);
+    if (T.dk !== k) { T.dk = k; T.dl = d ? Date.now() + d * 1000 : 0; }
+  }
+  function commit(T) { stamp(T); T.v = ((S && S.v) || 0) + 1; T.nonce = rid(6); var g = S && S.gid; S = T; persist(); if (net) net.pub('s', S, true); if (S.gid !== g) resetUi(); afterState(); }
   function afterState() { fixUi(); render(); scheduleBots(); }
   function resetUi() { ui.pick = null; ui.sheet = null; ui.show = false; }
   var intents = [];
@@ -347,7 +354,7 @@ try{
     room = { id: r.id, b: r.b, code: r.id + r.b, creator: !!creator || LS.get('maf.host.' + r.id) === '1', local: false, joinT: +LS.get('maf.jt.' + r.id) || Date.now() };
     if (creator) LS.set('maf.host.' + r.id, '1'); LS.set('maf.jt.' + r.id, String(room.joinT));
     S = null; pres = {}; chat = []; seen = null; everUp = LS.get('maf.up.' + r.id) === '1'; netErr = 0; invite = null; resetUi();
-    meta = room.creator ? { h: my.pid, hn: my.name, bots: 0 } : null;
+    meta = room.creator ? { h: my.pid, hn: my.name, bots: 0, day: +LS.get('maf.day') || 180 } : null;
     var saved = LS.get('maf.s.' + r.id); if (saved) { try { S = JSON.parse(saved); } catch (e) { S = null; } }
     setHash(room.code); connect(); afterState();
   }
@@ -368,7 +375,7 @@ try{
   function lobbyHumans() { var out = []; Object.keys(pres).forEach(function (pid) { if (pres[pid].on) out.push({ id: pid, name: pres[pid].n || '이름 없음', t: pres[pid].t }); }); if (!out.some(function (x) { return x.id === my.pid; })) out.push({ id: my.pid, name: my.name, t: room.joinT }); out.sort(function (a, b) { return a.t - b.t || (a.id < b.id ? -1 : 1); }); return out; }
   function launch(seats) {
     var used = {}; seats.forEach(function (s) { var b = s.name || '이름 없음', n = b, k = 2; while (used[n]) n = b.slice(0, 8) + k++; used[n] = 1; s.name = n; });
-    var T = E.newGame(seats); T.host = my.pid; T.ep = nextEp(); commit(T);
+    var T = E.newGame(seats); T.host = my.pid; T.ep = nextEp(); T.cfg = { day: room.local ? 60 : ((meta && meta.day) || 180) }; commit(T);
   }
   function startGame() {
     var seats = lobbyHumans().slice(0, E.MAXP).map(function (x) { return { id: x.id, name: x.name, bot: false }; });
@@ -405,6 +412,8 @@ try{
     var scr = !room ? 'home' : (S && S.P) ? 'game' : 'lobby';
     ['home', 'lobby', 'game'].forEach(function (id) { $(id).classList.toggle('on', id === scr); });
     $('app').className = scr === 'game' ? 'ph-' + S.phase : '';
+    if (scr !== 'lobby') $('lobby').innerHTML = '';
+    if (scr !== 'game') $('chatbox').innerHTML = '';
     if (scr === 'home') { if (curScr !== 'home') renderHome(); } else { if (curScr === 'home') $('home').innerHTML = ''; if (scr === 'lobby') renderLobby(); else renderGame(); }
     curScr = scr; renderSheet();
   }
@@ -434,8 +443,8 @@ try{
     var set = total >= E.MINP ? E.roleSet(total) : null, comp = set ? '마피아 ' + set.filter(function (r) { return r === 'mafia'; }).length + ' · 의사 1 · 경찰 1 · 시민 ' + set.filter(function (r) { return r === 'citizen'; }).length : '';
     var opening = room.creator && !everUp;
     var ctl = host ? '<div class="row"><span class="note">봇</span><div class="seg"><button data-act="botm"' + (bots <= 0 ? ' disabled' : '') + '>−</button><button disabled>' + bots + '</button><button data-act="botp"' + (total >= E.MAXP ? ' disabled' : '') + '>＋</button></div>' +
-      '<button class="btn pri" style="flex:1" data-act="start"' + (total < E.MINP || !(net && net.up) ? ' disabled' : '') + '>게임 시작 (' + total + '명)</button></div><p class="note">' + (comp ? '이 인원의 구성: ' + comp + '. ' : '4~12명이 필요합니다. ') + '봇은 무작위로 움직이니 연습용으로만 쓰세요.</p>'
-      : '<p class="note">' + (meta ? '방장 ' + esc(meta.hn || '') + ' 님이 시작하면 게임이 열립니다.' : '방장이 접속하면 방이 열립니다.') + '</p>';
+      '<button class="btn pri" style="flex:1" data-act="start"' + (total < E.MINP || !(net && net.up) ? ' disabled' : '') + '>게임 시작 (' + total + '명)</button></div><div class="row"><span class="note">토론 시간</span><div class="seg">' + [60, 120, 180, 300].map(function (d) { return '<button data-day="' + d + '" class="' + ((meta.day || 180) === d ? 'on' : '') + '">' + d / 60 + '분</button>'; }).join('') + '</div></div><p class="note">토론 시간이 끝나면 자동으로 투표가 열립니다. 밤과 투표는 각 1분 안에 골라야 합니다. ' + (comp ? '이 인원의 구성: ' + comp + '. ' : '4~12명이 필요합니다. ') + '봇은 무작위로 움직이니 연습용으로만 쓰세요.</p>'
+      : '<p class="note">' + (meta ? '방장 ' + esc(meta.hn || '') + ' 님이 시작하면 게임이 열립니다. 토론 시간은 ' + (meta.day || 180) / 60 + '분입니다.' : '방장이 접속하면 방이 열립니다.') + '</p>';
     $('lobby').innerHTML = '<div class="lob-h"><small>방 코드</small><span class="code">' + (opening ? '······' : esc(room.code)) + '</span></div>' +
       btn(!opening ? '초대 링크 보내기' : (blocked || typeof Paho === 'undefined') ? '여기서는 온라인 불가' : '방을 여는 중…', 'share', 'pri', opening) + netLine() + '<ul class="plist">' + rows + '</ul>' + ctl + chatHTML() +
       '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="leave">방 나가기</button></div>';
@@ -450,7 +459,7 @@ try{
     var me = mySeat(), p = me >= 0 ? S.P[me] : null, pend = E.pendingSeats(S), mine = me >= 0 && pend.indexOf(me) >= 0, ts = targets(), seeAll = S.phase === 'over' || (p && !p.alive) , h;
     var phn = { night: '밤', day: '낮 · 토론', vote: '투표', over: '종료' }[S.phase];
     $('bar').innerHTML = (room.local ? '<span class="room">연습</span>' : '<button class="room" data-act="share">' + esc(room.code) + '</button><span class="dot ' + (net && net.up ? 'on' : '') + '"></span>') +
-      '<span class="ph">' + S.day + '일째 ' + phn + '</span><span class="sp"></span><button class="ib" data-act="help">규칙</button><button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
+      '<span class="ph">' + S.day + '일째 ' + phn + '</span><span class="clock" id="clock"></span><span class="sp"></span><button class="ib" data-act="help">규칙</button><button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
     h = '<p class="news">' + esc(lastText()) + '</p>';
     if (S.last && S.last.type === 'vote' && S.phase !== 'vote') h += '<p class="tally">' + Object.keys(S.last.votes).map(function (k) { var t = S.last.votes[k]; return esc(S.P[k].name) + '→' + (t >= 0 ? esc(S.P[t].name) : '기권'); }).join(' · ') + '</p>';
     $('news').innerHTML = h;
@@ -476,15 +485,16 @@ try{
     var hostBtn = isHost() && pend.length && pend.length < E.alive(S).length ? btn('안 한 사람 빼고 진행', 'force', 'sm ghost') : '';
     if (S.phase === 'over') { t = '<b>' + (S.win === 'mafia' ? '마피아 승리' : '시민 승리') + '</b>'; b = btn('결과 보기', 'over', 'pri sm'); }
     else if (!p) t = '<b>관전 중</b><small>진행 상황만 볼 수 있습니다</small>';
-    else if (!p.alive) { t = '<b>사망했습니다</b><small>모든 직업이 보입니다. 산 사람에게 알려 주면 반칙!</small>'; b = hostBtn; }
+    else if (!p.alive) { t = '<b>사망했습니다</b><small>모든 직업이 보입니다. 산 사람에게 알려 주면 반칙!</small>';
+      b = S.phase === 'day' && isHost() ? btn('+1분', 'more', 'sm ghost') + btn('바로 투표', 'vote', 'pri sm') : hostBtn; } // 방장은 죽어도 진행 버튼을 쓴다
     else if (S.phase === 'night') {
       if (mine) { cls = 'mine'; var verb = ui.show ? { mafia: '죽일 사람', doctor: '지킬 사람', police: '조사할 사람', citizen: '의심 가는 사람(효과 없음)' }[p.role] : '오늘 밤 고를 사람';
         t = '<b>' + verb + '을 고르세요</b><small>' + (ui.show ? '위에서 이름을 누른 뒤 확정' : '직업을 확인하고 위에서 이름을 누르세요. 시민도 티 나지 않게 한 명을 고릅니다') + '</small>';
         b = btn('확정', 'confirm', 'pri sm', ui.pick === null); }
       else { t = '<b>선택 완료</b><small>다른 사람을 기다리는 중 (' + (E.alive(S).length - pend.length) + '/' + E.alive(S).length + ')</small>'; b = hostBtn; }
     } else if (S.phase === 'day') {
-      t = '<b>토론 시간</b><small>누가 마피아인지 이야기하세요. 방장이 투표를 엽니다</small>';
-      b = isHost() || !S.P.some(function (q) { return q.id === S.host && isOn(q); }) ? btn('투표 시작', 'vote', 'pri sm') : '';
+      t = '<b>토론 시간</b><small>시간이 끝나면 자동으로 투표가 열립니다</small>';
+      b = isHost() || !S.P.some(function (q) { return q.id === S.host && isOn(q); }) ? btn('+1분', 'more', 'sm ghost') + btn('바로 투표', 'vote', 'pri sm') : '';
     } else if (S.phase === 'vote') {
       if (mine) { cls = 'mine'; t = '<b>처형할 사람에게 투표하세요</b><small>위에서 이름을 누른 뒤 확정. 결과는 누가 누구를 찍었는지 공개됩니다</small>'; b = btn('기권', 'abstain', 'sm ghost') + btn('확정', 'confirm', 'pri sm', ui.pick === null); }
       else { t = '<b>투표 완료</b><small>다른 사람을 기다리는 중 (' + (E.alive(S).length - pend.length) + '/' + E.alive(S).length + ')</small>'; b = hostBtn; }
@@ -493,6 +503,7 @@ try{
     $('prompt').innerHTML = '<div class="p-t">' + t + '</div>' + (b ? '<div class="p-b">' + b + '</div>' : '');
     var cb = $('chatbox'); if (!cb.firstChild) cb.innerHTML = chatHTML(); renderChat();
     document.title = (mine ? '● 내 차례 — ' : '') + TITLE;
+    tick();
   }
   function canChat() { if (!room || room.local) return false; if (!S || !S.P) return true; var me = mySeat(); return me >= 0 && S.P[me].alive && S.phase !== 'night'; }
   function chatHTML() { return room.local ? '' : '<div class="chat"><div class="msgs" id="msgs"></div><div class="row"><input id="say" maxlength="200" autocomplete="off" placeholder="채팅"><button class="btn sm" data-act="say">보내기</button></div></div>'; }
@@ -503,6 +514,22 @@ try{
     if (atEnd || scroll) el.scrollTop = 1e6;
     var inp = $('say'); if (inp) { var ok = canChat(); inp.disabled = !ok; inp.placeholder = ok ? '채팅' : '지금은 채팅할 수 없습니다'; }
   }
+  var autoKey = '';
+  function tick() {
+    var el = $('clock'); if (!el) return;
+    if (!S || !S.P || !S.dl || S.phase === 'over') { el.textContent = ''; return; }
+    var left = Math.max(0, Math.min(dur(S) + 600, Math.ceil((S.dl - Date.now()) / 1000)));
+    el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
+    el.className = 'clock' + (left <= 10 ? ' hot' : '');
+    // 마감: 방장 기기가 먼저 넘기고, 방장이 없으면 몇 초 뒤 다른 사람 기기가 넘긴다
+    var me = mySeat(); if (me < 0) return;
+    var late = Date.now() - S.dl - (S.host === my.pid ? 0 : 3000 + me * 700), key = S.gid + ':' + phaseKey(S);
+    if (late < 0 || autoKey === key) return;
+    autoKey = key; var pk = phaseKey(S);
+    if (S.phase === 'day') act(function (T) { E.startVote(T); }, function (X) { return phaseKey(X) !== pk; });
+    else act(function (T) { E.force(T); }, function (X) { return phaseKey(X) !== pk; });
+  }
+  setInterval(tick, 500);
   var sheetKey = '';
   function openSheet(n) { ui.sheet = { name: n }; renderSheet(true); }
   function renderSheet(force) {
@@ -510,8 +537,8 @@ try{
     var key = sh.name + ':' + (S ? S.gid : ''); if (!force && key === sheetKey && sc.classList.contains('on')) return; sheetKey = key;
     var close = '<button class="x" data-act="close">닫기</button>', h = '', me = mySeat(), p = me >= 0 ? S.P[me] : null;
     if (sh.name === 'help') h = close + '<h2>규칙</h2><h3>목표</h3><ul><li><b>시민 편</b>(시민·의사·경찰): 마피아를 모두 찾아 처형하면 승리.</li><li><b>마피아</b>: 살아 있는 마피아 수가 나머지와 같아지면 승리.</li></ul>' +
-      '<h3>하루의 흐름</h3><ol><li><b>밤</b> — 모두가 각자 화면에서 한 명을 고릅니다. 마피아는 죽일 사람, 의사는 지킬 사람, 경찰은 조사할 사람. 시민의 선택은 효과가 없지만, 누가 직업자인지 티 나지 않도록 똑같이 고릅니다.</li><li><b>낮</b> — 밤사이 일이 공개됩니다. 채팅이나 통화로 토론하고, 방장이 투표를 엽니다.</li><li><b>투표</b> — 한 명을 찍거나 기권합니다. 가장 많은 표를 받은 한 명이 처형되고, 동률이면 아무도 처형되지 않습니다. 누가 누구를 찍었는지 공개됩니다.</li></ol>' +
-      '<h3>세부 규칙</h3><ul><li>죽은 사람의 직업은 바로 공개됩니다.</li><li>마피아가 여럿이면 서로의 선택이 보이고, 가장 많이 고른 사람이 대상이 됩니다.</li><li>경찰의 조사 결과는 다음 날 아침 경찰에게만 보입니다.</li><li>죽은 사람은 모든 직업을 볼 수 있지만 채팅은 못 합니다.</li><li>인원별 마피아 수: 4~5명 1 · 6~8명 2 · 9~12명 3. 의사와 경찰은 항상 1명씩.</li></ul>' +
+      '<h3>하루의 흐름</h3><ol><li><b>밤</b> — 모두가 각자 화면에서 한 명을 고릅니다. 마피아는 죽일 사람, 의사는 지킬 사람, 경찰은 조사할 사람. 시민의 선택은 효과가 없지만, 누가 직업자인지 티 나지 않도록 똑같이 고릅니다.</li><li><b>낮</b> — 밤사이 일이 공개됩니다. 채팅이나 통화로 토론합니다. 정해 둔 토론 시간이 끝나면 자동으로 투표가 열리고, 방장은 시간을 늘리거나 바로 투표를 열 수 있습니다.</li><li><b>투표</b> — 한 명을 찍거나 기권합니다. 가장 많은 표를 받은 한 명이 처형되고, 동률이면 아무도 처형되지 않습니다. 누가 누구를 찍었는지 공개됩니다.</li></ol>' +
+      '<h3>세부 규칙</h3><ul><li>밤과 투표는 각 1분 제한입니다. 시간 안에 고르지 않으면 그 밤은 아무 행동도 하지 않은 것으로, 투표는 기권으로 처리됩니다.</li><li>죽은 사람의 직업은 바로 공개됩니다.</li><li>마피아가 여럿이면 서로의 선택이 보이고, 가장 많이 고른 사람이 대상이 됩니다.</li><li>경찰의 조사 결과는 다음 날 아침 경찰에게만 보입니다.</li><li>죽은 사람은 모든 직업을 볼 수 있지만 채팅은 못 합니다.</li><li>인원별 마피아 수: 4~5명 1 · 6~8명 2 · 9~12명 3. 의사와 경찰은 항상 1명씩.</li></ul>' +
       '<h3>직업</h3><div class="defs">' + Object.keys(RO).map(function (k) { return '<div><b>' + RO[k].n + '</b> — ' + RO[k].d + '</div>'; }).join('') + '</div>';
     else if (sh.name === 'intro' && p) { var mates = S.P.filter(function (q, i) { return q.role === 'mafia' && i !== me; }).map(function (q) { return q.name; });
       h = '<h2>당신의 직업</h2><div class="bigrole"><span class="t-role r-' + p.role + '">' + RO[p.role].n + '</span></div><p>' + RO[p.role].d + '</p>' + (p.role === 'mafia' && mates.length ? '<p>동료 마피아: <b>' + esc(mates.join(', ')) + '</b></p>' : '') +
@@ -551,14 +578,16 @@ try{
         act(function (T) { if (night) E.submitNight(T, me, pk); else E.submitVote(T, me, pk); }, function (X) { return phaseKey(X) !== key || (me in (night ? X.act : X.votes)); });
         break;
       case 'vote': act(function (T) { E.startVote(T); }, function (X) { return phaseKey(X) !== key; }); break;
+      case 'more': var want = (S.dl || Date.now()) + 60000; act(function (T) { T.dl = want; }, function (X) { return phaseKey(X) !== key || X.dl >= want; }); break;
       case 'force': act(function (T) { E.force(T); }, function (X) { return phaseKey(X) !== key; }); break;
       case 'say': var el = $('say'), m = el ? el.value.trim() : ''; if (!m || !canChat() || !net) break; if (net.pub('c', { n: my.name, m: m.slice(0, 200), pid: my.pid })) el.value = ''; else toast('연결이 끊겨 보내지 못했습니다'); break;
     }
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target; if (t.id === 'scrim') { if (ui.sheet && ui.sheet.name !== 'intro') { ui.sheet = null; renderSheet(true); } return; }
-    t = t.closest && t.closest('[data-act],[data-seat],[data-solo]'); if (!t || t.disabled) return;
+    t = t.closest && t.closest('[data-act],[data-seat],[data-solo],[data-day]'); if (!t || t.disabled) return;
     var d = t.dataset;
+    if (d.day) { if (isHost() && meta) { meta.day = +d.day; LS.set('maf.day', d.day); pubMeta(); render(); } return; }
     if (d.act) return onAct(d.act);
     if (d.solo) { soloN = +d.solo; var nm = $('nm'); if (nm) my.name = nm.value.trim().slice(0, 10); renderHome(); return; }
     if (d.seat && S && S.P) { var s = +d.seat; if (targets().indexOf(s) >= 0) { ui.pick = ui.pick === s ? null : s; renderGame(); } }
