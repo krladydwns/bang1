@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081a1b">
+<meta name="description" content="턴마다 3장을 뽑는 하우스 룰의 서부 총격전 카드 게임. 링크로 친구 4~7명이 함께 합니다.">
+<meta property="og:title" content="뱅! 3장 룰">
+<meta property="og:description" content="턴마다 3장을 뽑는 서부 총격전. 링크로 들어와 같이 해요.">
+<title>뱅! 3장 룰</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23103231'/%3E%3Cpath d='M32 9l6.6 14.6 15.9 1.8-11.8 10.8 3.2 15.7L32 44l-13.9 7.9 3.2-15.7L9.5 25.4l15.9-1.8z' fill='%23d9a94f'/%3E%3Ccircle cx='32' cy='31' r='5' fill='%23103231'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Rye&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 밤의 살롱 카드 테이블 — 청록 펠트 위에 뼈색 카드, 놋쇠 장식, 탄약의 붉은색. 한 가지 세계로 고정(단일 테마) */
+  --page:#081a1b; --felt:#103231; --felt-2:#1a4744; --line:#2d5d57;
+  --bone:#efe5cd; --bone-2:#dccfae; --ink:#1c1916; --ink-2:#5d5346;
+  --brass:#d9a94f; --blood:#cf4630; --mint:#5cdcb9; --sage:#a3c4b7; --dim:#6d9085;
+  --f-disp:'Black Han Sans','Do Hyeon','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',sans-serif;
+  --f-body:'IBM Plex Sans KR','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;
+  --f-west:'Rye','Black Han Sans',Georgia,serif;
+  /* 레이아웃: 세로 한 화면. 위에서부터 상대(원탁 순서) · 판 중앙 · 내 정보 · 안내 · 손패 */
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--page);color:var(--bone);font:15px/1.45 var(--f-body);word-break:keep-all;overflow-wrap:anywhere;touch-action:manipulation;-webkit-touch-callout:none;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation;cursor:pointer;text-align:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+input{font:inherit;-webkit-user-select:text;user-select:text}
+b{font-weight:600}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;position:relative;
+  background:radial-gradient(130% 75% at 50% 30%,var(--felt-2) 0%,var(--felt) 48%,var(--page) 100%)}
+#app::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.screen{flex:1;min-height:0;display:none;flex-direction:column;position:relative}
+.screen.on{display:flex}
+
+/* ── 버튼 ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:10px;font-weight:600;
+  border:1.5px solid var(--line);color:var(--bone);background:rgba(4,18,18,.45);white-space:nowrap}
+.btn.pri{background:var(--brass);border-color:var(--brass);color:var(--ink)}
+.btn.red{background:var(--blood);border-color:var(--blood);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:9px}
+.btn:disabled{opacity:.38}
+.btn:active:not(:disabled){transform:translateY(1px)}
+
+/* ── 첫 화면 ── */
+#home{padding:22px 20px 18px;gap:12px;overflow-y:auto}
+.hero{position:relative;padding:26px 0 2px;min-height:158px}
+.fan{position:absolute;right:-6px;top:4px;width:200px;height:150px}
+.fan i{position:absolute;left:63px;top:22px;width:74px;height:104px;border-radius:8px;transform-origin:50% 135%;
+  background:repeating-linear-gradient(45deg,rgba(217,169,79,.22) 0 2px,transparent 2px 9px),repeating-linear-gradient(-45deg,rgba(217,169,79,.22) 0 2px,transparent 2px 9px),#7c2318;
+  border:3px solid var(--bone);box-shadow:0 5px 14px rgba(0,0,0,.45);display:grid;place-items:center;font:400 34px/1 var(--f-west);font-style:normal;color:var(--bone);
+  animation:deal .5s cubic-bezier(.2,.8,.2,1) both}
+.fan i:nth-child(1){--r:-24deg;animation-delay:.05s}
+.fan i:nth-child(2){--r:-2deg;animation-delay:.2s}
+.fan i:nth-child(3){--r:20deg;animation-delay:.35s;background-color:var(--brass);color:var(--ink);
+  background-image:repeating-linear-gradient(45deg,rgba(28,25,22,.14) 0 2px,transparent 2px 9px),repeating-linear-gradient(-45deg,rgba(28,25,22,.14) 0 2px,transparent 2px 9px)}
+.fan i{transform:rotate(var(--r))}
+@keyframes deal{from{transform:translate(90px,-50px) rotate(70deg);opacity:0}to{transform:rotate(var(--r));opacity:1}}
+.hero h1{font:400 112px/.9 var(--f-disp);letter-spacing:-4px;color:var(--bone);text-shadow:4px 4px 0 var(--blood)}
+.hero p{margin-top:14px;color:var(--sage);font-size:15px;text-wrap:balance}
+.hero p b{color:var(--brass)}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--sage)}
+.field input,.row input{height:48px;border-radius:10px;border:1.5px solid var(--line);background:rgba(4,18,18,.55);color:var(--bone);padding:0 14px;font-size:17px;min-width:0}
+.row{display:flex;gap:8px;align-items:center}
+.row > input{flex:1}
+.or{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12px;margin:2px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-width:42px;min-height:46px;text-align:center;font-weight:600;color:var(--sage)}
+.seg button.on{background:var(--felt-2);color:var(--brass)}
+.foot{margin-top:auto;padding-top:10px;color:var(--dim);font-size:12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.link{color:var(--sage);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.invite{border:1.5px dashed var(--brass);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:rgba(217,169,79,.08)}
+.invite span{font-size:13px;color:var(--sage)}
+.invite b{font:400 20px/1 var(--f-west);letter-spacing:2px;color:var(--brass)}
+
+/* ── 대기실 ── */
+#lobby{padding:18px 18px 16px;gap:12px;overflow-y:auto}
+.lob-h{display:flex;flex-direction:column;gap:4px}
+.lob-h small{color:var(--sage);font-size:13px}
+.code{font:400 38px/1 var(--f-west);letter-spacing:5px;color:var(--brass)}
+.plist{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+.plist li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:rgba(4,18,18,.45)}
+.plist li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.plist li.empty{border-style:dashed;color:var(--dim);background:none}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--sage);white-space:nowrap}
+.tag.host{border-color:var(--brass);color:var(--brass)}
+.note{font-size:13px;color:var(--sage)}
+.note.warn{color:var(--brass)}
+.net{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--blood);flex:none}
+.dot.on{background:var(--mint)}
+
+/* ── 게임: 상단 바 ── */
+.bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 4px;font-size:13px;color:var(--sage)}
+.bar .room{font:400 14px/1 var(--f-west);letter-spacing:1.5px;color:var(--brass);padding:8px 4px}
+.bar .sp{flex:1}
+.bar .ib{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:13px;color:var(--bone);display:inline-flex;align-items:center}
+
+/* ── 상대 타일 (원탁 순서: 왼쪽 아래 = 내 다음 사람, 시계 방향으로 돌아 오른쪽 아래 = 내 앞 사람) ── */
+.opps{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 10px;align-content:center}
+.tile{position:relative;cursor:pointer;border:1.5px solid var(--line);border-radius:11px;background:rgba(4,18,18,.5);padding:7px 9px;min-height:72px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.tile > *{flex:none}
+.tile.wide{justify-self:center;width:calc(50% - 3px)}
+.opps.roomy{gap:8px}
+.opps.roomy .tile{min-height:92px;padding:10px 11px;gap:5px}
+.opps.roomy .t-name{font-size:15.5px}
+.tile.turn{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass),0 0 18px rgba(217,169,79,.28)}
+.tile.turn::before{content:"턴";position:absolute;top:-9px;left:10px;font-size:11px;font-weight:600;background:var(--brass);color:var(--ink);padding:0 7px;border-radius:99px;line-height:17px}
+.tile.pend .t-name::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--brass);margin-left:6px;animation:blink 1s infinite}
+.tile.can{border-color:var(--mint);border-style:dashed;background:rgba(92,220,185,.12);animation:pulse 1.1s infinite}
+.tile.dead{opacity:.5;filter:grayscale(.7)}
+.tile.dead .t-name{text-decoration:line-through}
+.tile.hit{animation:hit .55s}
+.tile.heal{animation:heal .7s}
+@keyframes blink{50%{opacity:.25}}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(92,220,185,.22)}}
+@keyframes hit{0%{background:var(--blood);transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}100%{transform:none}}
+@keyframes heal{0%{background:rgba(92,220,185,.5)}}
+.t-top{display:flex;align-items:center;gap:5px;min-width:0}
+.t-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.t-top .sp{flex:1}
+.t-role,.me-role{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;flex:none}
+.r-sheriff{background:var(--brass);border-color:var(--brass);color:var(--ink)}
+.r-deputy{border-color:var(--brass);color:var(--brass)}
+.r-outlaw{background:var(--blood);border-color:var(--blood);color:#fff}
+.r-renegade{background:var(--bone);border-color:var(--bone);color:var(--ink)}
+.t-bot,.t-off{font-size:10.5px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.1);color:var(--sage);flex:none}
+.t-off{background:rgba(207,70,48,.3);color:#ffd5cc}
+.t-ch{font-size:12px;color:var(--sage);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-row{display:flex;align-items:center;gap:8px;min-height:18px}
+.t-cards{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--bone)}
+.mini-back{width:10px;height:14px;border-radius:2px;background:#7c2318;border:1.5px solid var(--bone);display:inline-block}
+.t-dist{margin-left:auto;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.t-dist.in{color:var(--mint);font-weight:600}
+.t-eq{display:flex;flex-wrap:wrap;gap:4px}
+.hp{display:inline-flex;gap:3px;align-items:center}
+.hp .b{width:7px;height:13px;border-radius:4px 4px 1.5px 1.5px;background:linear-gradient(180deg,#f2cf85 0 38%,var(--brass) 38% 100%);display:inline-block}
+.hp .b.off{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:24px;padding:0 4px;border-radius:6px;background:rgba(239,229,205,.12);font-size:13px;line-height:1}
+.chip.wp{background:var(--bone);color:var(--ink);gap:2px;padding:0 6px}
+.chip.wp::before{content:"⌖";font-size:13px}
+.chip.wp b{font:400 13px/1 var(--f-west)}
+.chip.rng{font-size:11.5px;color:var(--sage);padding:0 7px}
+
+/* ── 판 중앙: 덱·버린 더미·기록 / 선택한 카드 설명 ── */
+.mid{flex:none;margin:4px 10px 0;padding:8px 10px;border-radius:11px;background:rgba(0,0,0,.26);display:flex;gap:10px;align-items:center;min-height:72px}
+.piles{display:flex;gap:7px;align-items:center;flex:none}
+.deck{width:40px;height:56px;border-radius:6px;border:2px solid var(--bone);background:repeating-linear-gradient(45deg,rgba(217,169,79,.25) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(217,169,79,.25) 0 2px,transparent 2px 7px),#7c2318;
+  display:grid;place-items:center;font:400 15px/1 var(--f-west);color:var(--bone);box-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.logbox{cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.35;color:var(--sage);align-self:stretch;justify-content:center}
+.logbox .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logbox .l:last-child{color:var(--bone);font-size:13.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.logbox .l.fresh{animation:slide .3s}
+@keyframes slide{from{opacity:0;transform:translateY(6px)}}
+.detail{flex:1;min-width:0}
+.detail .d-h{display:flex;align-items:baseline;gap:8px}
+.detail .d-h b{font:400 18px/1.2 var(--f-disp)}
+.detail .d-h span{font:400 13px/1 var(--f-west);color:var(--sage)}
+.detail p{font-size:12.5px;line-height:1.4;color:var(--sage);margin-top:2px}
+.d-a{flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch;max-width:44%}
+.why{font-size:12px;color:#ffb9ab;text-align:right;text-wrap:balance}
+.go{font-size:13px;color:var(--mint);font-weight:600;text-align:right}
+.storeRow{display:flex;gap:6px;overflow-x:auto;padding:2px}
+
+/* ── 내 정보 ── */
+.me{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 2px;min-height:38px}
+.me-id{display:flex;align-items:center;gap:6px;min-width:0}
+.me-ch{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:underline dotted var(--dim);text-underline-offset:3px}
+.me-eq{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.me.hit{animation:hit .55s}
+
+/* ── 안내 줄 ── */
+.prompt{flex:none;margin:6px 10px 0;padding:8px 10px;border-radius:11px;border:1.5px solid var(--line);background:rgba(4,18,18,.6);display:flex;gap:8px;align-items:center;min-height:56px;flex-wrap:wrap}
+.prompt.mine{border-color:var(--brass);background:rgba(217,169,79,.13)}
+.prompt.alert{border-color:var(--blood);background:rgba(207,70,48,.2)}
+.prompt.ping{animation:ping .7s ease-out}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(217,169,79,.9);transform:scale(1.02)}100%{box-shadow:0 0 0 14px rgba(217,169,79,0);transform:none}}
+.p-t{flex:1 1 120px;min-width:0;font-size:14px;line-height:1.35}
+.p-t b{display:block;font-size:15px}
+.p-t small{color:var(--sage);font-size:12.5px}
+.p-b{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.p-x{flex:1 1 100%;display:flex;gap:6px;overflow-x:auto;padding:2px 0}
+.p-x .btn{flex:none}
+
+/* ── 손패 ── */
+.hand{flex:none;display:flex;gap:6px;overflow-x:auto;padding:14px 10px 12px;min-height:132px;scrollbar-width:none}
+.hand::-webkit-scrollbar,.p-x::-webkit-scrollbar,.storeRow::-webkit-scrollbar{display:none}
+.spect{margin:auto;color:var(--dim);font-size:13px;text-align:center}
+.card{flex:none;width:74px;height:104px;border-radius:8px;background:var(--bone);color:var(--ink);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:22px 3px 8px;
+  box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 0 0 3px var(--bone),inset 0 0 0 4px rgba(28,25,22,.28);transition:transform .12s,opacity .12s}
+.card.g-eq,.card.g-wp{box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 0 0 3px var(--bone),inset 0 0 0 5.5px #2b7a70}
+.c-rs{position:absolute;top:6px;left:8px;font:400 13px/1 var(--f-west);color:var(--ink)}
+.c-rs.red{color:var(--blood)}
+.c-ico{font-size:31px;line-height:1;margin:auto 0;filter:sepia(.35) saturate(.85) contrast(1.05)}
+.c-rng{width:38px;height:38px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;filter:none;position:relative}
+.c-rng::before,.c-rng::after{content:"";position:absolute;background:var(--ink)}
+.c-rng::before{left:50%;top:-6px;bottom:-6px;width:1.5px;transform:translateX(-50%);-webkit-mask:linear-gradient(180deg,#000 0 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px));mask:linear-gradient(180deg,#000 0 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px))}
+.c-rng::after{top:50%;left:-6px;right:-6px;height:1.5px;transform:translateY(-50%);-webkit-mask:linear-gradient(90deg,#000 0 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px));mask:linear-gradient(90deg,#000 0 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px))}
+.c-rng b{font:400 19px/1 var(--f-west)}
+.c-name{font:400 14.5px/1.05 var(--f-disp);text-align:center;letter-spacing:-.3px;word-break:keep-all}
+.card.k-bang .c-name{color:var(--blood);font-size:19px}
+.card.n5 .c-name{font-size:13px}
+.card.n6 .c-name{font-size:11.5px;letter-spacing:-.6px}
+.c-tag{position:absolute;top:6px;right:7px;font-size:9.5px;font-weight:600;color:#2b7a70}
+.card.sel{transform:translateY(-10px);box-shadow:0 0 0 3px var(--brass),0 10px 16px rgba(0,0,0,.45)}
+.card.picked{transform:translateY(-10px);box-shadow:0 0 0 3px var(--blood),0 10px 16px rgba(0,0,0,.45)}
+.card.picked::after{content:"버림";position:absolute;inset:auto 0 38px 0;margin:auto;width:max-content;background:var(--blood);color:#fff;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px}
+.card.dim{opacity:.5}
+.card.glow{box-shadow:0 0 0 3px var(--mint),0 2px 0 rgba(0,0,0,.35)}
+.card.new{animation:cardin .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes cardin{from{transform:translateY(-34px) rotate(-8deg);opacity:0}}
+.card.mini{width:40px;height:56px;border-radius:6px;padding:13px 1px 4px}
+.card.mini .c-rs{top:4px;left:5px;font-size:10px}
+.card.mini .c-ico{font-size:17px}
+.card.mini .c-rng{width:21px;height:21px;border-width:1.5px}
+.card.mini .c-rng::before,.card.mini .c-rng::after{display:none}
+.card.mini .c-rng b{font-size:12px}
+.card.mini .c-name{font-size:9px}
+.card.mini.k-bang .c-name{font-size:11px}
+.card.mini.n5 .c-name{font-size:8px}
+.card.mini.n6 .c-name{font-size:7px;letter-spacing:-.4px}
+.card.mini .c-tag{display:none}
+.card.mini.empty{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+.card.mid-s{width:62px;height:88px;padding-top:19px}
+.card.mid-s .c-ico{font-size:25px}
+.card.mid-s .c-name{font-size:13px}
+.card.mid-s.n5 .c-name{font-size:11.5px}
+.card.mid-s.n6 .c-name{font-size:10px}
+
+/* ── 시트(아래에서 올라오는 창) ── */
+.scrim{position:absolute;inset:0;background:rgba(3,10,10,.66);z-index:20;display:none;align-items:flex-end}
+.scrim.on{display:flex}
+.sheet{width:100%;max-height:88%;overflow-y:auto;background:#0f2b2a;border-top:2px solid var(--brass);border-radius:16px 16px 0 0;padding:16px 18px 22px;display:flex;flex-direction:column;gap:10px;animation:up .22s ease-out;-webkit-user-select:text;user-select:text}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h2{font:400 24px/1.15 var(--f-disp);letter-spacing:-.5px;text-wrap:balance}
+.sheet h3{font:600 13px/1.3 var(--f-body);color:var(--brass);margin-top:8px;letter-spacing:.2px}
+.sheet p,.sheet li{font-size:14px;line-height:1.55;color:#d8e6df}
+.sheet ul,.sheet ol{padding-left:19px;display:flex;flex-direction:column;gap:3px}
+.sheet .x{position:sticky;top:0;align-self:flex-end;margin-bottom:-38px;min-height:34px;padding:0 12px;border-radius:99px;background:#0f2b2a;border:1px solid var(--line);font-size:13px;z-index:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;align-items:baseline}
+.kv dt{color:var(--sage);white-space:nowrap}
+.kv dd{color:var(--bone)}
+.defs{display:flex;flex-direction:column;gap:7px}
+.defs div{font-size:13.5px;line-height:1.45;color:#d8e6df}
+.defs b{color:var(--bone);font-weight:600}
+.loglist{display:flex;flex-direction:column;gap:3px;font-size:13.5px;line-height:1.4;color:#d8e6df}
+.loglist .k-turn{color:var(--brass);font-weight:600;margin-top:6px}
+.loglist .k-hit,.loglist .k-death{color:#ffb9ab}
+.loglist .k-heal{color:var(--mint)}
+.loglist .k-win{color:var(--brass);font-weight:600}
+.res{display:flex;flex-direction:column;gap:5px}
+.res div{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--line);font-size:14px}
+.res div.w{border-color:var(--brass);background:rgba(217,169,79,.12)}
+.res .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.res small{color:var(--sage)}
+.bigrole{display:flex;align-items:center;gap:10px}
+.bigrole .me-role{font-size:15px;padding:4px 14px}
+.pickRow{display:flex;gap:8px;flex-wrap:wrap}
+.sheet .btn{align-self:stretch}
+.share{display:flex;gap:8px}
+.share input{flex:1;min-width:0;height:44px;border-radius:9px;border:1.5px solid var(--line);background:rgba(0,0,0,.3);color:var(--bone);padding:0 10px;font-size:16px}
+
+/* ── 알림 ── */
+#toast{position:absolute;left:50%;top:46px;transform:translateX(-50%);z-index:30;background:var(--bone);color:var(--ink);padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:600;max-width:86%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.5);display:none}
+#toast.on{display:block;animation:up .2s}
+
+@media (min-height:780px){
+  .opps{gap:8px}
+  .tile{min-height:88px;padding:9px 10px;gap:4px}
+}
+@media (max-height:720px){
+  .tile{padding:6px 9px;gap:2px}
+  .mid{min-height:66px}
+  .hand{min-height:126px;padding:12px 10px 10px}
+}
+@media (max-height:640px){
+  .bar{padding:5px 10px 2px}
+  .opps{gap:4px;padding:2px 8px}
+  .tile,.opps.roomy .tile{min-height:0;padding:4px 8px;gap:1px;border-radius:9px}
+  .t-ch{display:none}
+  .t-name,.opps.roomy .t-name{font-size:13.5px}
+  .t-role{font-size:10px;padding:0 6px}
+  .chip{height:19px;min-width:20px;font-size:11.5px}
+  .mid{min-height:60px;padding:5px 9px;margin-top:3px}
+  .me{padding:5px 12px 0;min-height:32px}
+  .prompt{margin-top:4px;padding:6px 9px;min-height:50px}
+  .hand{min-height:112px;padding:11px 10px 7px}
+  .card{width:66px;height:92px;padding-top:19px}
+  .c-ico{font-size:27px}
+  .card.n5 .c-name{font-size:12px}
+  .card.n6 .c-name{font-size:10.5px}
+  .hero{min-height:128px;padding-top:18px}.hero h1{font-size:88px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="home" class="screen"></section>
+  <section id="lobby" class="screen"></section>
+  <section id="game" class="screen">
+    <header class="bar" id="bar"></header>
+    <div class="opps" id="opps"></div>
+    <div class="mid" id="mid"></div>
+    <div class="me" id="me"></div>
+    <div class="prompt" id="prompt"></div>
+    <div class="hand" id="hand"></div>
+  </section>
+  <div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+<script>
+try{
+/*******************************************************************************
+ * Copyright (c) 2013, 2016 IBM Corp.
+ *
+ * All rights reserved. This program and the accompanying materials
+ * are made available under the terms of the Eclipse Public License v1.0
+ * and Eclipse Distribution License v1.0 which accompany this distribution.
+ *
+ * The Eclipse Public License is available at
+ *    http://www.eclipse.org/legal/epl-v10.html
+ * and the Eclipse Distribution License is available at
+ *   http://www.eclipse.org/org/documents/edl-v10.php.
+ *
+ *******************************************************************************/
+(function(t,q){"object"===typeof exports&&"object"===typeof module?module.exports=q():"function"===typeof define&&define.amd?define(q):"object"===typeof exports?exports=q():t.Paho=q()})(this,function(){return function(t){function q(a,b,c){b[c++]=a>>8;b[c++]=a%256;return c}function r(a,b,c,k){k=q(b,c,k);E(a,c,k);return k+b}function n(a){for(var b=0,c=0;c<a.length;c++){var k=a.charCodeAt(c);2047<k?(55296<=k&&56319>=k&&(c++,b++),b+=3):127<k?b+=2:b++}return b}function E(a,b,c){for(var k=0;k<a.length;k++){var e=
+    a.charCodeAt(k);if(55296<=e&&56319>=e){var g=a.charCodeAt(++k);if(isNaN(g))throw Error(f(h.MALFORMED_UNICODE,[e,g]));e=(e-55296<<10)+(g-56320)+65536}127>=e?b[c++]=e:(2047>=e?b[c++]=e>>6&31|192:(65535>=e?b[c++]=e>>12&15|224:(b[c++]=e>>18&7|240,b[c++]=e>>12&63|128),b[c++]=e>>6&63|128),b[c++]=e&63|128)}return b}function F(a,b,c){for(var k="",e,g=b;g<b+c;){e=a[g++];if(!(128>e)){var m=a[g++]-128;if(0>m)throw Error(f(h.MALFORMED_UTF,[e.toString(16),m.toString(16),""]));if(224>e)e=64*(e-192)+m;else{var d=
+    a[g++]-128;if(0>d)throw Error(f(h.MALFORMED_UTF,[e.toString(16),m.toString(16),d.toString(16)]));if(240>e)e=4096*(e-224)+64*m+d;else{var l=a[g++]-128;if(0>l)throw Error(f(h.MALFORMED_UTF,[e.toString(16),m.toString(16),d.toString(16),l.toString(16)]));if(248>e)e=262144*(e-240)+4096*m+64*d+l;else throw Error(f(h.MALFORMED_UTF,[e.toString(16),m.toString(16),d.toString(16),l.toString(16)]));}}}65535<e&&(e-=65536,k+=String.fromCharCode(55296+(e>>10)),e=56320+(e&1023));k+=String.fromCharCode(e)}return k}
+    var s=t.localStorage||function(){var a={};return{setItem:function(b,c){a[b]=c},getItem:function(b){return a[b]},removeItem:function(b){delete a[b]}}}(),A=function(a,b){for(var c in a)if(a.hasOwnProperty(c))if(b.hasOwnProperty(c)){if(typeof a[c]!==b[c])throw Error(f(h.INVALID_TYPE,[typeof a[c],c]));}else{c="Unknown property, "+c+". Valid properties are:";for(var k in b)b.hasOwnProperty(k)&&(c=c+" "+k);throw Error(c);}},u=function(a,b){return function(){return a.apply(b,arguments)}},h={OK:{code:0,text:"AMQJSC0000I OK."},
+    CONNECT_TIMEOUT:{code:1,text:"AMQJSC0001E Connect timed out."},SUBSCRIBE_TIMEOUT:{code:2,text:"AMQJS0002E Subscribe timed out."},UNSUBSCRIBE_TIMEOUT:{code:3,text:"AMQJS0003E Unsubscribe timed out."},PING_TIMEOUT:{code:4,text:"AMQJS0004E Ping timed out."},INTERNAL_ERROR:{code:5,text:"AMQJS0005E Internal error. Error Message: {0}, Stack trace: {1}"},CONNACK_RETURNCODE:{code:6,text:"AMQJS0006E Bad Connack return code:{0} {1}."},SOCKET_ERROR:{code:7,text:"AMQJS0007E Socket error:{0}."},SOCKET_CLOSE:{code:8,
+    text:"AMQJS0008I Socket closed."},MALFORMED_UTF:{code:9,text:"AMQJS0009E Malformed UTF data:{0} {1} {2}."},UNSUPPORTED:{code:10,text:"AMQJS0010E {0} is not supported by this browser."},INVALID_STATE:{code:11,text:"AMQJS0011E Invalid state {0}."},INVALID_TYPE:{code:12,text:"AMQJS0012E Invalid type {0} for {1}."},INVALID_ARGUMENT:{code:13,text:"AMQJS0013E Invalid argument {0} for {1}."},UNSUPPORTED_OPERATION:{code:14,text:"AMQJS0014E Unsupported operation."},INVALID_STORED_DATA:{code:15,text:"AMQJS0015E Invalid data in local storage key\x3d{0} value\x3d{1}."},
+    INVALID_MQTT_MESSAGE_TYPE:{code:16,text:"AMQJS0016E Invalid MQTT message type {0}."},MALFORMED_UNICODE:{code:17,text:"AMQJS0017E Malformed Unicode string:{0} {1}."},BUFFER_FULL:{code:18,text:"AMQJS0018E Message buffer is full, maximum buffer size: {0}."}},H={0:"Connection Accepted",1:"Connection Refused: unacceptable protocol version",2:"Connection Refused: identifier rejected",3:"Connection Refused: server unavailable",4:"Connection Refused: bad user name or password",5:"Connection Refused: not authorized"},
+    f=function(a,b){var c=a.text;if(b)for(var k,e,g=0;g<b.length;g++)if(k="{"+g+"}",e=c.indexOf(k),0<e)var h=c.substring(0,e),c=c.substring(e+k.length),c=h+b[g]+c;return c},B=[0,6,77,81,73,115,100,112,3],C=[0,4,77,81,84,84,4],p=function(a,b){this.type=a;for(var c in b)b.hasOwnProperty(c)&&(this[c]=b[c])};p.prototype.encode=function(){var a=(this.type&15)<<4,b=0,c=[],k=0,e;void 0!==this.messageIdentifier&&(b+=2);switch(this.type){case 1:switch(this.mqttVersion){case 3:b+=B.length+3;break;case 4:b+=C.length+
+    3}b+=n(this.clientId)+2;void 0!==this.willMessage&&(b+=n(this.willMessage.destinationName)+2,e=this.willMessage.payloadBytes,e instanceof Uint8Array||(e=new Uint8Array(h)),b+=e.byteLength+2);void 0!==this.userName&&(b+=n(this.userName)+2);void 0!==this.password&&(b+=n(this.password)+2);break;case 8:for(var a=a|2,g=0;g<this.topics.length;g++)c[g]=n(this.topics[g]),b+=c[g]+2;b+=this.requestedQos.length;break;case 10:a|=2;for(g=0;g<this.topics.length;g++)c[g]=n(this.topics[g]),b+=c[g]+2;break;case 6:a|=
+    2;break;case 3:this.payloadMessage.duplicate&&(a|=8);a=a|=this.payloadMessage.qos<<1;this.payloadMessage.retained&&(a|=1);var k=n(this.payloadMessage.destinationName),h=this.payloadMessage.payloadBytes,b=b+(k+2)+h.byteLength;h instanceof ArrayBuffer?h=new Uint8Array(h):h instanceof Uint8Array||(h=new Uint8Array(h.buffer))}var f=b,g=Array(1),d=0;do{var z=f%128,f=f>>7;0<f&&(z|=128);g[d++]=z}while(0<f&&4>d);f=g.length+1;b=new ArrayBuffer(b+f);d=new Uint8Array(b);d[0]=a;d.set(g,1);if(3==this.type)f=r(this.payloadMessage.destinationName,
+    k,d,f);else if(1==this.type){switch(this.mqttVersion){case 3:d.set(B,f);f+=B.length;break;case 4:d.set(C,f),f+=C.length}a=0;this.cleanSession&&(a=2);void 0!==this.willMessage&&(a=a|4|this.willMessage.qos<<3,this.willMessage.retained&&(a|=32));void 0!==this.userName&&(a|=128);void 0!==this.password&&(a|=64);d[f++]=a;f=q(this.keepAliveInterval,d,f)}void 0!==this.messageIdentifier&&(f=q(this.messageIdentifier,d,f));switch(this.type){case 1:f=r(this.clientId,n(this.clientId),d,f);void 0!==this.willMessage&&
+    (f=r(this.willMessage.destinationName,n(this.willMessage.destinationName),d,f),f=q(e.byteLength,d,f),d.set(e,f),f+=e.byteLength);void 0!==this.userName&&(f=r(this.userName,n(this.userName),d,f));void 0!==this.password&&r(this.password,n(this.password),d,f);break;case 3:d.set(h,f);break;case 8:for(g=0;g<this.topics.length;g++)f=r(this.topics[g],c[g],d,f),d[f++]=this.requestedQos[g];break;case 10:for(g=0;g<this.topics.length;g++)f=r(this.topics[g],c[g],d,f)}return b};var G=function(a,b){this._client=
+    a;this._keepAliveInterval=1E3*b;this.isReset=!1;var c=(new p(12)).encode(),k=function(a){return function(){return e.apply(a)}},e=function(){this.isReset?(this.isReset=!1,this._client._trace("Pinger.doPing","send PINGREQ"),this._client.socket.send(c),this.timeout=setTimeout(k(this),this._keepAliveInterval)):(this._client._trace("Pinger.doPing","Timed out"),this._client._disconnected(h.PING_TIMEOUT.code,f(h.PING_TIMEOUT)))};this.reset=function(){this.isReset=!0;clearTimeout(this.timeout);0<this._keepAliveInterval&&
+    (this.timeout=setTimeout(k(this),this._keepAliveInterval))};this.cancel=function(){clearTimeout(this.timeout)}},v=function(a,b,c,f){b||(b=30);this.timeout=setTimeout(function(a,b,c){return function(){return a.apply(b,c)}}(c,a,f),1E3*b);this.cancel=function(){clearTimeout(this.timeout)}},d=function(a,b,c,d,e){if(!("WebSocket"in t&&null!==t.WebSocket))throw Error(f(h.UNSUPPORTED,["WebSocket"]));if(!("ArrayBuffer"in t&&null!==t.ArrayBuffer))throw Error(f(h.UNSUPPORTED,["ArrayBuffer"]));this._trace("Paho.Client",
+    a,b,c,d,e);this.host=b;this.port=c;this.path=d;this.uri=a;this.clientId=e;this._wsuri=null;this._localKey=b+":"+c+("/mqtt"!=d?":"+d:"")+":"+e+":";this._msg_queue=[];this._buffered_msg_queue=[];this._sentMessages={};this._receivedMessages={};this._notify_msg_sent={};this._message_identifier=1;this._sequence=0;for(var g in s)0!==g.indexOf("Sent:"+this._localKey)&&0!==g.indexOf("Received:"+this._localKey)||this.restore(g)};d.prototype.host=null;d.prototype.port=null;d.prototype.path=null;d.prototype.uri=
+    null;d.prototype.clientId=null;d.prototype.socket=null;d.prototype.connected=!1;d.prototype.maxMessageIdentifier=65536;d.prototype.connectOptions=null;d.prototype.hostIndex=null;d.prototype.onConnected=null;d.prototype.onConnectionLost=null;d.prototype.onMessageDelivered=null;d.prototype.onMessageArrived=null;d.prototype.traceFunction=null;d.prototype._msg_queue=null;d.prototype._buffered_msg_queue=null;d.prototype._connectTimeout=null;d.prototype.sendPinger=null;d.prototype.receivePinger=null;d.prototype._reconnectInterval=
+    1;d.prototype._reconnecting=!1;d.prototype._reconnectTimeout=null;d.prototype.disconnectedPublishing=!1;d.prototype.disconnectedBufferSize=5E3;d.prototype.receiveBuffer=null;d.prototype._traceBuffer=null;d.prototype._MAX_TRACE_ENTRIES=100;d.prototype.connect=function(a){var b=this._traceMask(a,"password");this._trace("Client.connect",b,this.socket,this.connected);if(this.connected)throw Error(f(h.INVALID_STATE,["already connected"]));if(this.socket)throw Error(f(h.INVALID_STATE,["already connected"]));
+    this._reconnecting&&(this._reconnectTimeout.cancel(),this._reconnectTimeout=null,this._reconnecting=!1);this.connectOptions=a;this._reconnectInterval=1;this._reconnecting=!1;a.uris?(this.hostIndex=0,this._doConnect(a.uris[0])):this._doConnect(this.uri)};d.prototype.subscribe=function(a,b){this._trace("Client.subscribe",a,b);if(!this.connected)throw Error(f(h.INVALID_STATE,["not connected"]));var c=new p(8);c.topics=a.constructor===Array?a:[a];void 0===b.qos&&(b.qos=0);c.requestedQos=[];for(var d=
+    0;d<c.topics.length;d++)c.requestedQos[d]=b.qos;b.onSuccess&&(c.onSuccess=function(a){b.onSuccess({invocationContext:b.invocationContext,grantedQos:a})});b.onFailure&&(c.onFailure=function(a){b.onFailure({invocationContext:b.invocationContext,errorCode:a,errorMessage:f(a)})});b.timeout&&(c.timeOut=new v(this,b.timeout,b.onFailure,[{invocationContext:b.invocationContext,errorCode:h.SUBSCRIBE_TIMEOUT.code,errorMessage:f(h.SUBSCRIBE_TIMEOUT)}]));this._requires_ack(c);this._schedule_message(c)};d.prototype.unsubscribe=
+    function(a,b){this._trace("Client.unsubscribe",a,b);if(!this.connected)throw Error(f(h.INVALID_STATE,["not connected"]));var c=new p(10);c.topics=a.constructor===Array?a:[a];b.onSuccess&&(c.callback=function(){b.onSuccess({invocationContext:b.invocationContext})});b.timeout&&(c.timeOut=new v(this,b.timeout,b.onFailure,[{invocationContext:b.invocationContext,errorCode:h.UNSUBSCRIBE_TIMEOUT.code,errorMessage:f(h.UNSUBSCRIBE_TIMEOUT)}]));this._requires_ack(c);this._schedule_message(c)};d.prototype.send=
+    function(a){this._trace("Client.send",a);var b=new p(3);b.payloadMessage=a;if(this.connected)0<a.qos?this._requires_ack(b):this.onMessageDelivered&&(this._notify_msg_sent[b]=this.onMessageDelivered(b.payloadMessage)),this._schedule_message(b);else if(this._reconnecting&&this.disconnectedPublishing){if(Object.keys(this._sentMessages).length+this._buffered_msg_queue.length>this.disconnectedBufferSize)throw Error(f(h.BUFFER_FULL,[this.disconnectedBufferSize]));0<a.qos?this._requires_ack(b):(b.sequence=
+    ++this._sequence,this._buffered_msg_queue.unshift(b))}else throw Error(f(h.INVALID_STATE,["not connected"]));};d.prototype.disconnect=function(){this._trace("Client.disconnect");this._reconnecting&&(this._reconnectTimeout.cancel(),this._reconnectTimeout=null,this._reconnecting=!1);if(!this.socket)throw Error(f(h.INVALID_STATE,["not connecting or connected"]));var a=new p(14);this._notify_msg_sent[a]=u(this._disconnected,this);this._schedule_message(a)};d.prototype.getTraceLog=function(){if(null!==
+    this._traceBuffer){this._trace("Client.getTraceLog",new Date);this._trace("Client.getTraceLog in flight messages",this._sentMessages.length);for(var a in this._sentMessages)this._trace("_sentMessages ",a,this._sentMessages[a]);for(a in this._receivedMessages)this._trace("_receivedMessages ",a,this._receivedMessages[a]);return this._traceBuffer}};d.prototype.startTrace=function(){null===this._traceBuffer&&(this._traceBuffer=[]);this._trace("Client.startTrace",new Date,"1.1.0-2018-11-22T11:35:36Z")};d.prototype.stopTrace=
+    function(){delete this._traceBuffer};d.prototype._doConnect=function(a){this.connectOptions.useSSL&&(a=a.split(":"),a[0]="wss",a=a.join(":"));this._wsuri=a;this.connected=!1;this.socket=4>this.connectOptions.mqttVersion?new WebSocket(a,["mqttv3.1"]):new WebSocket(a,["mqtt"]);this.socket.binaryType="arraybuffer";this.socket.onopen=u(this._on_socket_open,this);this.socket.onmessage=u(this._on_socket_message,this);this.socket.onerror=u(this._on_socket_error,this);this.socket.onclose=u(this._on_socket_close,
+    this);this.sendPinger=new G(this,this.connectOptions.keepAliveInterval);this.receivePinger=new G(this,this.connectOptions.keepAliveInterval);this._connectTimeout&&(this._connectTimeout.cancel(),this._connectTimeout=null);this._connectTimeout=new v(this,this.connectOptions.timeout,this._disconnected,[h.CONNECT_TIMEOUT.code,f(h.CONNECT_TIMEOUT)])};d.prototype._schedule_message=function(a){this._msg_queue.unshift(a);this.connected&&this._process_queue()};d.prototype.store=function(a,b){var c={type:b.type,
+    messageIdentifier:b.messageIdentifier,version:1};switch(b.type){case 3:b.pubRecReceived&&(c.pubRecReceived=!0);c.payloadMessage={};for(var d="",e=b.payloadMessage.payloadBytes,g=0;g<e.length;g++)d=15>=e[g]?d+"0"+e[g].toString(16):d+e[g].toString(16);c.payloadMessage.payloadHex=d;c.payloadMessage.qos=b.payloadMessage.qos;c.payloadMessage.destinationName=b.payloadMessage.destinationName;b.payloadMessage.duplicate&&(c.payloadMessage.duplicate=!0);b.payloadMessage.retained&&(c.payloadMessage.retained=
+    !0);0===a.indexOf("Sent:")&&(void 0===b.sequence&&(b.sequence=++this._sequence),c.sequence=b.sequence);break;default:throw Error(f(h.INVALID_STORED_DATA,[a+this._localKey+b.messageIdentifier,c]));}s.setItem(a+this._localKey+b.messageIdentifier,JSON.stringify(c))};d.prototype.restore=function(a){var b=s.getItem(a),c=JSON.parse(b),d=new p(c.type,c);switch(c.type){case 3:for(var b=c.payloadMessage.payloadHex,e=new ArrayBuffer(b.length/2),e=new Uint8Array(e),g=0;2<=b.length;){var m=parseInt(b.substring(0,
+    2),16),b=b.substring(2,b.length);e[g++]=m}b=new w(e);b.qos=c.payloadMessage.qos;b.destinationName=c.payloadMessage.destinationName;c.payloadMessage.duplicate&&(b.duplicate=!0);c.payloadMessage.retained&&(b.retained=!0);d.payloadMessage=b;break;default:throw Error(f(h.INVALID_STORED_DATA,[a,b]));}0===a.indexOf("Sent:"+this._localKey)?(d.payloadMessage.duplicate=!0,this._sentMessages[d.messageIdentifier]=d):0===a.indexOf("Received:"+this._localKey)&&(this._receivedMessages[d.messageIdentifier]=d)};
+    d.prototype._process_queue=function(){for(var a=null;a=this._msg_queue.pop();)this._socket_send(a),this._notify_msg_sent[a]&&(this._notify_msg_sent[a](),delete this._notify_msg_sent[a])};d.prototype._requires_ack=function(a){var b=Object.keys(this._sentMessages).length;if(b>this.maxMessageIdentifier)throw Error("Too many messages:"+b);for(;void 0!==this._sentMessages[this._message_identifier];)this._message_identifier++;a.messageIdentifier=this._message_identifier;this._sentMessages[a.messageIdentifier]=
+    a;3===a.type&&this.store("Sent:",a);this._message_identifier===this.maxMessageIdentifier&&(this._message_identifier=1)};d.prototype._on_socket_open=function(){var a=new p(1,this.connectOptions);a.clientId=this.clientId;this._socket_send(a)};d.prototype._on_socket_message=function(a){this._trace("Client._on_socket_message",a.data);a=this._deframeMessages(a.data);for(var b=0;b<a.length;b+=1)this._handleMessage(a[b])};d.prototype._deframeMessages=function(a){a=new Uint8Array(a);var b=[];if(this.receiveBuffer){var c=
+    new Uint8Array(this.receiveBuffer.length+a.length);c.set(this.receiveBuffer);c.set(a,this.receiveBuffer.length);a=c;delete this.receiveBuffer}try{for(c=0;c<a.length;){var d;a:{var e=a,g=c,m=g,n=e[g],l=n>>4,z=n&15,g=g+1,x=void 0,D=0,q=1;do{if(g==e.length){d=[null,m];break a}x=e[g++];D+=(x&127)*q;q*=128}while(0!==(x&128));x=g+D;if(x>e.length)d=[null,m];else{var y=new p(l);switch(l){case 2:e[g++]&1&&(y.sessionPresent=!0);y.returnCode=e[g++];break;case 3:var m=z>>1&3,s=256*e[g]+e[g+1],g=g+2,t=F(e,g,s),
+    g=g+s;0<m&&(y.messageIdentifier=256*e[g]+e[g+1],g+=2);var r=new w(e.subarray(g,x));1==(z&1)&&(r.retained=!0);8==(z&8)&&(r.duplicate=!0);r.qos=m;r.destinationName=t;y.payloadMessage=r;break;case 4:case 5:case 6:case 7:case 11:y.messageIdentifier=256*e[g]+e[g+1];break;case 9:y.messageIdentifier=256*e[g]+e[g+1],g+=2,y.returnCode=e.subarray(g,x)}d=[y,x]}}var u=d[0],c=d[1];if(null!==u)b.push(u);else break}c<a.length&&(this.receiveBuffer=a.subarray(c))}catch(v){d="undefined"==v.hasOwnProperty("stack")?
+    v.stack.toString():"No Error Stack Available";this._disconnected(h.INTERNAL_ERROR.code,f(h.INTERNAL_ERROR,[v.message,d]));return}return b};d.prototype._handleMessage=function(a){this._trace("Client._handleMessage",a);try{switch(a.type){case 2:this._connectTimeout.cancel();this._reconnectTimeout&&this._reconnectTimeout.cancel();if(this.connectOptions.cleanSession){for(var b in this._sentMessages){var c=this._sentMessages[b];s.removeItem("Sent:"+this._localKey+c.messageIdentifier)}this._sentMessages=
+    {};for(b in this._receivedMessages){var d=this._receivedMessages[b];s.removeItem("Received:"+this._localKey+d.messageIdentifier)}this._receivedMessages={}}if(0===a.returnCode)this.connected=!0,this.connectOptions.uris&&(this.hostIndex=this.connectOptions.uris.length);else{this._disconnected(h.CONNACK_RETURNCODE.code,f(h.CONNACK_RETURNCODE,[a.returnCode,H[a.returnCode]]));break}a=[];for(var e in this._sentMessages)this._sentMessages.hasOwnProperty(e)&&a.push(this._sentMessages[e]);if(0<this._buffered_msg_queue.length)for(e=
+    null;e=this._buffered_msg_queue.pop();)a.push(e),this.onMessageDelivered&&(this._notify_msg_sent[e]=this.onMessageDelivered(e.payloadMessage));a=a.sort(function(a,b){return a.sequence-b.sequence});e=0;for(var g=a.length;e<g;e++)if(c=a[e],3==c.type&&c.pubRecReceived){var m=new p(6,{messageIdentifier:c.messageIdentifier});this._schedule_message(m)}else this._schedule_message(c);if(this.connectOptions.onSuccess)this.connectOptions.onSuccess({invocationContext:this.connectOptions.invocationContext});
+    c=!1;this._reconnecting&&(c=!0,this._reconnectInterval=1,this._reconnecting=!1);this._connected(c,this._wsuri);this._process_queue();break;case 3:this._receivePublish(a);break;case 4:if(c=this._sentMessages[a.messageIdentifier])if(delete this._sentMessages[a.messageIdentifier],s.removeItem("Sent:"+this._localKey+a.messageIdentifier),this.onMessageDelivered)this.onMessageDelivered(c.payloadMessage);break;case 5:if(c=this._sentMessages[a.messageIdentifier])c.pubRecReceived=!0,m=new p(6,{messageIdentifier:a.messageIdentifier}),
+    this.store("Sent:",c),this._schedule_message(m);break;case 6:d=this._receivedMessages[a.messageIdentifier];s.removeItem("Received:"+this._localKey+a.messageIdentifier);d&&(this._receiveMessage(d),delete this._receivedMessages[a.messageIdentifier]);var n=new p(7,{messageIdentifier:a.messageIdentifier});this._schedule_message(n);break;case 7:c=this._sentMessages[a.messageIdentifier];delete this._sentMessages[a.messageIdentifier];s.removeItem("Sent:"+this._localKey+a.messageIdentifier);if(this.onMessageDelivered)this.onMessageDelivered(c.payloadMessage);
+    break;case 9:if(c=this._sentMessages[a.messageIdentifier]){c.timeOut&&c.timeOut.cancel();if(128===a.returnCode[0]){if(c.onFailure)c.onFailure(a.returnCode)}else if(c.onSuccess)c.onSuccess(a.returnCode);delete this._sentMessages[a.messageIdentifier]}break;case 11:if(c=this._sentMessages[a.messageIdentifier])c.timeOut&&c.timeOut.cancel(),c.callback&&c.callback(),delete this._sentMessages[a.messageIdentifier];break;case 13:this.sendPinger.reset();break;case 14:this._disconnected(h.INVALID_MQTT_MESSAGE_TYPE.code,
+    f(h.INVALID_MQTT_MESSAGE_TYPE,[a.type]));break;default:this._disconnected(h.INVALID_MQTT_MESSAGE_TYPE.code,f(h.INVALID_MQTT_MESSAGE_TYPE,[a.type]))}}catch(l){c="undefined"==l.hasOwnProperty("stack")?l.stack.toString():"No Error Stack Available",this._disconnected(h.INTERNAL_ERROR.code,f(h.INTERNAL_ERROR,[l.message,c]))}};d.prototype._on_socket_error=function(a){this._reconnecting||this._disconnected(h.SOCKET_ERROR.code,f(h.SOCKET_ERROR,[a.data]))};d.prototype._on_socket_close=function(){this._reconnecting||
+    this._disconnected(h.SOCKET_CLOSE.code,f(h.SOCKET_CLOSE))};d.prototype._socket_send=function(a){if(1==a.type){var b=this._traceMask(a,"password");this._trace("Client._socket_send",b)}else this._trace("Client._socket_send",a);this.socket.send(a.encode());this.sendPinger.reset()};d.prototype._receivePublish=function(a){switch(a.payloadMessage.qos){case "undefined":case 0:this._receiveMessage(a);break;case 1:var b=new p(4,{messageIdentifier:a.messageIdentifier});this._schedule_message(b);this._receiveMessage(a);
+    break;case 2:this._receivedMessages[a.messageIdentifier]=a;this.store("Received:",a);a=new p(5,{messageIdentifier:a.messageIdentifier});this._schedule_message(a);break;default:throw Error("Invaild qos\x3d"+a.payloadMessage.qos);}};d.prototype._receiveMessage=function(a){if(this.onMessageArrived)this.onMessageArrived(a.payloadMessage)};d.prototype._connected=function(a,b){if(this.onConnected)this.onConnected(a,b)};d.prototype._reconnect=function(){this._trace("Client._reconnect");this.connected||(this._reconnecting=
+    !0,this.sendPinger.cancel(),this.receivePinger.cancel(),128>this._reconnectInterval&&(this._reconnectInterval*=2),this.connectOptions.uris?(this.hostIndex=0,this._doConnect(this.connectOptions.uris[0])):this._doConnect(this.uri))};d.prototype._disconnected=function(a,b){this._trace("Client._disconnected",a,b);if(void 0!==a&&this._reconnecting)this._reconnectTimeout=new v(this,this._reconnectInterval,this._reconnect);else if(this.sendPinger.cancel(),this.receivePinger.cancel(),this._connectTimeout&&
+    (this._connectTimeout.cancel(),this._connectTimeout=null),this._msg_queue=[],this._buffered_msg_queue=[],this._notify_msg_sent={},this.socket&&(this.socket.onopen=null,this.socket.onmessage=null,this.socket.onerror=null,this.socket.onclose=null,1===this.socket.readyState&&this.socket.close(),delete this.socket),this.connectOptions.uris&&this.hostIndex<this.connectOptions.uris.length-1)this.hostIndex++,this._doConnect(this.connectOptions.uris[this.hostIndex]);else if(void 0===a&&(a=h.OK.code,b=f(h.OK)),
+    this.connected){this.connected=!1;if(this.onConnectionLost)this.onConnectionLost({errorCode:a,errorMessage:b,reconnect:this.connectOptions.reconnect,uri:this._wsuri});a!==h.OK.code&&this.connectOptions.reconnect&&(this._reconnectInterval=1,this._reconnect())}else if(4===this.connectOptions.mqttVersion&&!1===this.connectOptions.mqttVersionExplicit)this._trace("Failed to connect V4, dropping back to V3"),this.connectOptions.mqttVersion=3,this.connectOptions.uris?(this.hostIndex=0,this._doConnect(this.connectOptions.uris[0])):
+    this._doConnect(this.uri);else if(this.connectOptions.onFailure)this.connectOptions.onFailure({invocationContext:this.connectOptions.invocationContext,errorCode:a,errorMessage:b})};d.prototype._trace=function(){if(this.traceFunction){var a=Array.prototype.slice.call(arguments),b;for(b in a)"undefined"!==typeof a[b]&&a.splice(b,1,JSON.stringify(a[b]));b=a.join("");this.traceFunction({severity:"Debug",message:b})}if(null!==this._traceBuffer)for(b=0,a=arguments.length;b<a;b++)this._traceBuffer.length==
+    this._MAX_TRACE_ENTRIES&&this._traceBuffer.shift(),0===b?this._traceBuffer.push(arguments[b]):"undefined"===typeof arguments[b]?this._traceBuffer.push(arguments[b]):this._traceBuffer.push("  "+JSON.stringify(arguments[b]))};d.prototype._traceMask=function(a,b){var c={},d;for(d in a)a.hasOwnProperty(d)&&(c[d]=d==b?"******":a[d]);return c};var w=function(a){var b;if("string"===typeof a||a instanceof ArrayBuffer||ArrayBuffer.isView(a)&&!(a instanceof DataView))b=a;else throw f(h.INVALID_ARGUMENT,[a,
+    "newPayload"]);var c,d=0,e=!1,g=!1;Object.defineProperties(this,{payloadString:{enumerable:!0,get:function(){return"string"===typeof b?b:F(b,0,b.length)}},payloadBytes:{enumerable:!0,get:function(){if("string"===typeof b){var a=new ArrayBuffer(n(b)),a=new Uint8Array(a);E(b,a,0);return a}return b}},destinationName:{enumerable:!0,get:function(){return c},set:function(a){if("string"===typeof a)c=a;else throw Error(f(h.INVALID_ARGUMENT,[a,"newDestinationName"]));}},qos:{enumerable:!0,get:function(){return d},
+    set:function(a){if(0===a||1===a||2===a)d=a;else throw Error("Invalid argument:"+a);}},retained:{enumerable:!0,get:function(){return e},set:function(a){if("boolean"===typeof a)e=a;else throw Error(f(h.INVALID_ARGUMENT,[a,"newRetained"]));}},topic:{enumerable:!0,get:function(){return c},set:function(a){c=a}},duplicate:{enumerable:!0,get:function(){return g},set:function(a){g=a}}})};return{Client:function(a,b,c,k){var e;if("string"!==typeof a)throw Error(f(h.INVALID_TYPE,[typeof a,"host"]));if(2==arguments.length){k=
+    b;e=a;var g=e.match(/^(wss?):\/\/((\[(.+)\])|([^\/]+?))(:(\d+))?(\/.*)$/);if(g)a=g[4]||g[2],b=parseInt(g[7]),c=g[8];else throw Error(f(h.INVALID_ARGUMENT,[a,"host"]));}else{3==arguments.length&&(k=c,c="/mqtt");if("number"!==typeof b||0>b)throw Error(f(h.INVALID_TYPE,[typeof b,"port"]));if("string"!==typeof c)throw Error(f(h.INVALID_TYPE,[typeof c,"path"]));e="ws://"+(-1!==a.indexOf(":")&&"["!==a.slice(0,1)&&"]"!==a.slice(-1)?"["+a+"]":a)+":"+b+c}for(var m=g=0;m<k.length;m++){var n=k.charCodeAt(m);
+    55296<=n&&56319>=n&&m++;g++}if("string"!==typeof k||65535<g)throw Error(f(h.INVALID_ARGUMENT,[k,"clientId"]));var l=new d(e,a,b,c,k);Object.defineProperties(this,{host:{get:function(){return a},set:function(){throw Error(f(h.UNSUPPORTED_OPERATION));}},port:{get:function(){return b},set:function(){throw Error(f(h.UNSUPPORTED_OPERATION));}},path:{get:function(){return c},set:function(){throw Error(f(h.UNSUPPORTED_OPERATION));}},uri:{get:function(){return e},set:function(){throw Error(f(h.UNSUPPORTED_OPERATION));
+    }},clientId:{get:function(){return l.clientId},set:function(){throw Error(f(h.UNSUPPORTED_OPERATION));}},onConnected:{get:function(){return l.onConnected},set:function(a){if("function"===typeof a)l.onConnected=a;else throw Error(f(h.INVALID_TYPE,[typeof a,"onConnected"]));}},disconnectedPublishing:{get:function(){return l.disconnectedPublishing},set:function(a){l.disconnectedPublishing=a}},disconnectedBufferSize:{get:function(){return l.disconnectedBufferSize},set:function(a){l.disconnectedBufferSize=
+    a}},onConnectionLost:{get:function(){return l.onConnectionLost},set:function(a){if("function"===typeof a)l.onConnectionLost=a;else throw Error(f(h.INVALID_TYPE,[typeof a,"onConnectionLost"]));}},onMessageDelivered:{get:function(){return l.onMessageDelivered},set:function(a){if("function"===typeof a)l.onMessageDelivered=a;else throw Error(f(h.INVALID_TYPE,[typeof a,"onMessageDelivered"]));}},onMessageArrived:{get:function(){return l.onMessageArrived},set:function(a){if("function"===typeof a)l.onMessageArrived=
+    a;else throw Error(f(h.INVALID_TYPE,[typeof a,"onMessageArrived"]));}},trace:{get:function(){return l.traceFunction},set:function(a){if("function"===typeof a)l.traceFunction=a;else throw Error(f(h.INVALID_TYPE,[typeof a,"onTrace"]));}}});this.connect=function(a){a=a||{};A(a,{timeout:"number",userName:"string",password:"string",willMessage:"object",keepAliveInterval:"number",cleanSession:"boolean",useSSL:"boolean",invocationContext:"object",onSuccess:"function",onFailure:"function",hosts:"object",
+    ports:"object",reconnect:"boolean",mqttVersion:"number",mqttVersionExplicit:"boolean",uris:"object"});void 0===a.keepAliveInterval&&(a.keepAliveInterval=60);if(4<a.mqttVersion||3>a.mqttVersion)throw Error(f(h.INVALID_ARGUMENT,[a.mqttVersion,"connectOptions.mqttVersion"]));void 0===a.mqttVersion?(a.mqttVersionExplicit=!1,a.mqttVersion=4):a.mqttVersionExplicit=!0;if(void 0!==a.password&&void 0===a.userName)throw Error(f(h.INVALID_ARGUMENT,[a.password,"connectOptions.password"]));if(a.willMessage){if(!(a.willMessage instanceof
+    w))throw Error(f(h.INVALID_TYPE,[a.willMessage,"connectOptions.willMessage"]));a.willMessage.stringPayload=null;if("undefined"===typeof a.willMessage.destinationName)throw Error(f(h.INVALID_TYPE,[typeof a.willMessage.destinationName,"connectOptions.willMessage.destinationName"]));}"undefined"===typeof a.cleanSession&&(a.cleanSession=!0);if(a.hosts){if(!(a.hosts instanceof Array))throw Error(f(h.INVALID_ARGUMENT,[a.hosts,"connectOptions.hosts"]));if(1>a.hosts.length)throw Error(f(h.INVALID_ARGUMENT,
+    [a.hosts,"connectOptions.hosts"]));for(var b=!1,d=0;d<a.hosts.length;d++){if("string"!==typeof a.hosts[d])throw Error(f(h.INVALID_TYPE,[typeof a.hosts[d],"connectOptions.hosts["+d+"]"]));if(/^(wss?):\/\/((\[(.+)\])|([^\/]+?))(:(\d+))?(\/.*)$/.test(a.hosts[d]))if(0===d)b=!0;else{if(!b)throw Error(f(h.INVALID_ARGUMENT,[a.hosts[d],"connectOptions.hosts["+d+"]"]));}else if(b)throw Error(f(h.INVALID_ARGUMENT,[a.hosts[d],"connectOptions.hosts["+d+"]"]));}if(b)a.uris=a.hosts;else{if(!a.ports)throw Error(f(h.INVALID_ARGUMENT,
+    [a.ports,"connectOptions.ports"]));if(!(a.ports instanceof Array))throw Error(f(h.INVALID_ARGUMENT,[a.ports,"connectOptions.ports"]));if(a.hosts.length!==a.ports.length)throw Error(f(h.INVALID_ARGUMENT,[a.ports,"connectOptions.ports"]));a.uris=[];for(d=0;d<a.hosts.length;d++){if("number"!==typeof a.ports[d]||0>a.ports[d])throw Error(f(h.INVALID_TYPE,[typeof a.ports[d],"connectOptions.ports["+d+"]"]));var b=a.hosts[d],g=a.ports[d];e="ws://"+(-1!==b.indexOf(":")?"["+b+"]":b)+":"+g+c;a.uris.push(e)}}}l.connect(a)};
+    this.subscribe=function(a,b){if("string"!==typeof a&&a.constructor!==Array)throw Error("Invalid argument:"+a);b=b||{};A(b,{qos:"number",invocationContext:"object",onSuccess:"function",onFailure:"function",timeout:"number"});if(b.timeout&&!b.onFailure)throw Error("subscribeOptions.timeout specified with no onFailure callback.");if("undefined"!==typeof b.qos&&0!==b.qos&&1!==b.qos&&2!==b.qos)throw Error(f(h.INVALID_ARGUMENT,[b.qos,"subscribeOptions.qos"]));l.subscribe(a,b)};this.unsubscribe=function(a,
+    b){if("string"!==typeof a&&a.constructor!==Array)throw Error("Invalid argument:"+a);b=b||{};A(b,{invocationContext:"object",onSuccess:"function",onFailure:"function",timeout:"number"});if(b.timeout&&!b.onFailure)throw Error("unsubscribeOptions.timeout specified with no onFailure callback.");l.unsubscribe(a,b)};this.send=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+
+    typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
+    [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
+    {})});
+}catch(e){}
+</script>
+<script>
+/* engine.js — 규칙 엔진. 화면·통신과 무관한 순수 로직 (브라우저/Node 공용)
+ *
+ * 상태(S)는 평범한 JSON 하나다. 어느 순간이든 "지금 결정을 내려야 하는 사람"은 정확히 한 명이고,
+ * 그 사람의 기기가 act()로 다음 상태를 계산해 모두에게 보낸다.
+ * 사람의 결정이 필요 없는 처리(판정, 피해, 탈락, 다음 턴 시작 등)는 run()이 자동으로 끝까지 진행한다.
+ */
+(function (root, factory) {
+  var E = factory();
+  if (typeof module === 'object' && module.exports) module.exports = E;
+  else root.Engine = E;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ───────────────────────── 카드 정의 ─────────────────────────
+  // g: act = 쓰고 버리는 카드, eq = 앞에 놓는 장비, wp = 무기(장비의 일종)
+  var KIND = {
+    bang:       { n: '뱅!', g: 'act', ico: '💥', d: '사거리 안의 상대 1명을 쏜다. 상대는 「빗나감!」으로 피하지 못하면 생명 1을 잃는다. 한 턴에 1장만 쓸 수 있다.' },
+    missed:     { n: '빗나감!', g: 'act', ico: '💨', d: '나를 노린 「뱅!」 한 발을 피한다. 맞는 순간에만 낼 수 있다.' },
+    beer:       { n: '맥주', g: 'act', ico: '🍺', d: '생명 1 회복. 마지막 생명을 잃는 순간에는 자동으로 쓰인다. 2명만 남으면 효과가 없다.' },
+    saloon:     { n: '주점', g: 'act', ico: '🥃', d: '살아 있는 모두가 생명 1 회복.' },
+    stagecoach: { n: '역마차', g: 'act', ico: '📯', d: '덱에서 카드 2장을 뽑는다.' },
+    wellsfargo: { n: '웰스 파고', g: 'act', ico: '💰', d: '덱에서 카드 3장을 뽑는다.' },
+    panic:      { n: '강탈!', g: 'act', ico: '😱', d: '거리 1 이내 상대의 카드 1장을 빼앗아 내 손에 넣는다. 손패(무작위) 또는 놓인 카드 중에서 고른다.' },
+    catbalou:   { n: '캣 벌루', g: 'act', ico: '💃', d: '아무 상대의 카드 1장을 버리게 한다. 손패(무작위) 또는 놓인 카드 중에서 고른다. 거리 무시.' },
+    gatling:    { n: '기관총', g: 'act', ico: '🔥', d: '나를 뺀 모두에게 「뱅!」. 거리 무시, 턴당 뱅 제한에 들어가지 않는다.' },
+    indians:    { n: '인디언!', g: 'act', ico: '🏹', d: '나를 뺀 모두는 「뱅!」 1장을 버리거나 생명 1을 잃는다. 「빗나감!」과 술통은 통하지 않는다.' },
+    duel:       { n: '결투', g: 'act', ico: '⚔️', d: '상대 1명과 번갈아 「뱅!」을 버린다(상대부터). 먼저 못 버린 쪽이 생명 1을 잃는다. 거리 무시.' },
+    store:      { n: '잡화점', g: 'act', ico: '🧺', d: '생존자 수만큼 카드를 펼치고, 나부터 차례로 1장씩 가져간다.' },
+    jail:       { n: '감옥', g: 'eq', ico: '⛓️', d: '상대 앞에 놓는다(보안관 제외, 거리 무시). 그 상대는 자기 턴 시작에 카드를 뒤집어 ♥가 아니면 턴을 건너뛴다.' },
+    dynamite:   { n: '다이너마이트', g: 'eq', ico: '🧨', d: '내 앞에 놓는다. 가진 사람의 턴 시작마다 카드를 뒤집어 ♠2~9면 폭발(생명 −3), 아니면 다음 사람에게 넘어간다.' },
+    barrel:     { n: '술통', g: 'eq', ico: '🛢️', d: '「뱅!」을 맞을 때 카드를 뒤집어 ♥면 피한다.' },
+    scope:      { n: '조준경', g: 'eq', ico: '🔭', d: '내가 보는 모든 상대와의 거리 −1.' },
+    mustang:    { n: '야생마', g: 'eq', ico: '🐎', d: '남들이 나를 볼 때 거리 +1.' },
+    volcanic:   { n: '볼캐닉', g: 'wp', rng: 1, d: '무기 · 사거리 1. 한 턴에 「뱅!」을 몇 장이든 쓸 수 있다.' },
+    schofield:  { n: '스코필드', g: 'wp', rng: 2, d: '무기 · 사거리 2.' },
+    remington:  { n: '레밍턴', g: 'wp', rng: 3, d: '무기 · 사거리 3.' },
+    carabine:   { n: '카빈 소총', g: 'wp', rng: 4, d: '무기 · 사거리 4.' },
+    winchester: { n: '윈체스터', g: 'wp', rng: 5, d: '무기 · 사거리 5.' }
+  };
+
+  // 80장 구성 (끗수+무늬). T = 10. S♠ H♥ D♦ C♣
+  var DECK = {
+    bang: 'AS 2D 3D 4D 5D 6D 7D 8D 9D TD JD QD KD AD 2C 3C 4C 5C 6C 7C 8C 9C QH KH AH',
+    missed: '2S 3S 4S 5S 6S 7S 8S TC JC QC KC AC',
+    beer: '6H 7H 8H 9H TH JH',
+    panic: 'JH QH AH 8D',
+    catbalou: 'KH 9D TD JD',
+    stagecoach: '9S 9S',
+    wellsfargo: '3H',
+    gatling: 'TH',
+    duel: 'QD JS 8C',
+    indians: 'KD AD',
+    store: '9C QS',
+    saloon: '5H',
+    jail: 'JS 4H TS',
+    dynamite: '2H',
+    barrel: 'QS KS',
+    scope: 'AS',
+    mustang: '8H 9H',
+    volcanic: 'TS TC',
+    schofield: 'JC QC KS',
+    remington: 'KC',
+    carabine: 'AC',
+    winchester: '8S'
+  };
+  var RANKV = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
+  var RANKL = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J' };
+  var SUITL = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  var CARDS = [];
+  Object.keys(DECK).forEach(function (k) {
+    DECK[k].split(' ').forEach(function (tok) {
+      CARDS.push({ id: CARDS.length, k: k, s: tok[1], r: RANKV[tok[0]] || +tok[0] });
+    });
+  });
+  if (CARDS.length !== 80) throw new Error('deck size ' + CARDS.length);
+
+  var CHARS = {
+    bart:        { n: '바트 캐시디', hp: 4, d: '생명을 1 잃을 때마다 덱에서 카드 1장을 뽑는다.' },
+    blackjack:   { n: '블랙 잭', hp: 4, d: '뽑기 단계에서 두 번째로 뽑은 카드를 공개한다. ♥나 ♦면 1장을 더 뽑는다.' },
+    calamity:    { n: '캘러미티 자넷', hp: 4, d: '「뱅!」을 「빗나감!」으로, 「빗나감!」을 「뱅!」으로 쓸 수 있다.' },
+    gringo:      { n: '엘 그링고', hp: 3, d: '다른 사람의 카드 때문에 생명을 잃을 때마다, 그 사람 손에서 무작위로 1장을 가져온다.' },
+    jesse:       { n: '제시 존스', hp: 4, d: '뽑기 단계의 첫 장을 덱 대신 다른 사람 손에서 무작위로 가져올 수 있다.' },
+    jourdonnais: { n: '주르도네', hp: 4, d: '항상 술통을 가진 것으로 친다. 「뱅!」을 맞을 때 카드를 뒤집어 ♥면 피한다.' },
+    kit:         { n: '킷 칼슨', hp: 4, d: '뽑기 단계에 덱 위에서 한 장 더 많이 보고, 그중 1장을 덱 위에 되돌려 놓는다.' },
+    lucky:       { n: '럭키 듀크', hp: 4, d: '판정으로 카드를 뒤집을 때 2장을 뒤집어 유리한 쪽을 쓴다.' },
+    paul:        { n: '폴 리그레트', hp: 3, d: '항상 야생마를 가진 것으로 친다. 남들이 볼 때 거리 +1.' },
+    pedro:       { n: '페드로 라미레즈', hp: 4, d: '뽑기 단계의 첫 장을 덱 대신 버린 카드 더미 맨 위에서 가져올 수 있다.' },
+    rose:        { n: '로즈 둘란', hp: 4, d: '항상 조준경을 가진 것으로 친다. 내가 볼 때 거리 −1.' },
+    sid:         { n: '시드 케첨', hp: 4, d: '손패 2장을 버리고 생명 1을 회복할 수 있다. 쓰러지는 순간에도 쓸 수 있다.' },
+    slab:        { n: '슬랩 더 킬러', hp: 4, d: '이 사람이 쏜 「뱅!」은 「빗나감!」 2장이 있어야 피할 수 있다.' },
+    suzy:        { n: '수지 라파예트', hp: 4, d: '손패가 0장이 되면 즉시 덱에서 1장을 뽑는다.' },
+    vulture:     { n: '벌처 샘', hp: 4, d: '누군가 탈락하면 그 사람의 카드를 전부 손으로 가져온다.' },
+    willy:       { n: '윌리 더 키드', hp: 4, d: '한 턴에 「뱅!」을 몇 장이든 쓸 수 있다.' }
+  };
+
+  var ROLES = {
+    sheriff:  { n: '보안관', goal: '무법자와 배신자를 모두 쓰러뜨리면 승리.' },
+    deputy:   { n: '부관', goal: '보안관을 지켜라. 무법자와 배신자가 모두 쓰러지면 승리.' },
+    outlaw:   { n: '무법자', goal: '보안관을 쓰러뜨리면 승리.' },
+    renegade: { n: '배신자', goal: '마지막까지 살아남아 보안관과 1:1에서 이기면 승리.' }
+  };
+  var ROLESET = {
+    4: ['sheriff', 'renegade', 'outlaw', 'outlaw'],
+    5: ['sheriff', 'renegade', 'outlaw', 'outlaw', 'deputy'],
+    6: ['sheriff', 'renegade', 'outlaw', 'outlaw', 'outlaw', 'deputy'],
+    7: ['sheriff', 'renegade', 'outlaw', 'outlaw', 'outlaw', 'deputy', 'deputy']
+  };
+  var MINP = 4, MAXP = 7, LOGMAX = 40;
+
+  // ───────────────────────── 도우미 ─────────────────────────
+  var _rand = function () {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] / 4294967296;
+    }
+    return Math.random();
+  };
+  function setRng(fn) { _rand = fn; }
+  function rnd(n) { return Math.floor(_rand() * n); }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function rm(arr, x) { var i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); return i >= 0; }
+  function kindOf(c) { return CARDS[c].k; }
+  function cardName(c) { return '「' + KIND[CARDS[c].k].n + '」'; }
+  function cardFace(c) { var d = CARDS[c]; return (RANKL[d.r] || d.r) + SUITL[d.s]; }
+  function top(S) { return S.st[S.st.length - 1]; }
+  function log(S, k, m, x) {
+    var e = { k: k, m: m };
+    if (x) for (var key in x) e[key] = x[key];
+    e.i = ++S.ln;
+    S.log.push(e);
+    if (S.log.length > LOGMAX) S.log.splice(0, S.log.length - LOGMAX);
+  }
+  function aliveSeats(S) { var r = []; for (var i = 0; i < S.P.length; i++) if (S.P[i].alive) r.push(i); return r; }
+  function nextAlive(S, seat) {
+    var n = S.P.length;
+    for (var k = 1; k <= n; k++) { var j = (seat + k) % n; if (S.P[j].alive) return j; }
+    return seat;
+  }
+  function orderAfter(S, seat) { // seat 다음 사람부터 시계 방향으로, seat 제외
+    var r = [], n = S.P.length;
+    for (var k = 1; k < n; k++) { var j = (seat + k) % n; if (S.P[j].alive) r.push(j); }
+    return r;
+  }
+  function tabCard(p, kind) { for (var i = 0; i < p.tab.length; i++) if (kindOf(p.tab[i]) === kind) return p.tab[i]; return -1; }
+  function weaponCard(p) { for (var i = 0; i < p.tab.length; i++) if (KIND[kindOf(p.tab[i])].g === 'wp') return p.tab[i]; return -1; }
+  function range(p) { var w = weaponCard(p); return w < 0 ? 1 : KIND[kindOf(w)].rng; }
+  function dist(S, a, b) {
+    if (a === b) return 0;
+    var al = aliveSeats(S), ia = al.indexOf(a), ib = al.indexOf(b);
+    if (ia < 0 || ib < 0) return 99;
+    var d = Math.abs(ia - ib); d = Math.min(d, al.length - d);
+    var pa = S.P[a], pb = S.P[b];
+    if (tabCard(pb, 'mustang') >= 0) d++;
+    if (pb.ch === 'paul') d++;
+    if (tabCard(pa, 'scope') >= 0) d--;
+    if (pa.ch === 'rose') d--;
+    return Math.max(1, d);
+  }
+  function canBang(S, seat) {
+    var p = S.P[seat];
+    return S.bangs < 1 || p.ch === 'willy' || tabCard(p, 'volcanic') >= 0;
+  }
+  // 응수에 쓸 수 있는 손패. want = 'missed' | 'bang'
+  function respCards(p, want) {
+    return p.hand.filter(function (c) {
+      var k = kindOf(c);
+      return k === want || (p.ch === 'calamity' && (k === 'bang' || k === 'missed'));
+    });
+  }
+  function drawTop(S) {
+    if (!S.deck.length) {
+      if (!S.disc.length) return null;
+      S.deck = shuffle(S.disc); S.disc = [];
+      log(S, 'info', '버린 카드를 섞어 새 덱을 만들었습니다');
+    }
+    return S.deck.pop();
+  }
+  function give(S, seat, n) {
+    var got = 0;
+    for (var i = 0; i < n; i++) { var c = drawTop(S); if (c == null) break; S.P[seat].hand.push(c); got++; }
+    return got;
+  }
+  // 판정: 덱 맨 위를 뒤집어 버린다. 럭키 듀크는 2장 중 유리한 쪽.
+  function flip(S, seat, good, what, emptyResult) {
+    var p = S.P[seat], n = p.ch === 'lucky' ? 2 : 1, cs = [];
+    for (var i = 0; i < n; i++) { var c = drawTop(S); if (c != null) cs.push(c); }
+    if (!cs.length) return !!emptyResult;
+    var ok = false;
+    cs.forEach(function (c) { S.disc.push(c); if (good(CARDS[c])) ok = true; });
+    log(S, 'flip', p.name + ' ' + what + ' 판정: ' + cs.map(function (c) { return cardFace(c); }).join(' · '), { s: seat, c: cs[cs.length - 1], cs: cs, ok: ok ? 1 : 0 });
+    return ok;
+  }
+  var isHeart = function (d) { return d.s === 'H'; };
+  var isBoom = function (d) { return d.s === 'S' && d.r >= 2 && d.r <= 9; };
+
+  // 봇이 참고하는 "수상함" 점수: 보안관을 공격하면 오르고, 수상한 사람을 공격하면 내려간다 (모두 공개 정보)
+  function suspect(S, a, t) {
+    if (S.P[t].role === 'sheriff') S.sus[a] += 3;
+    else if (S.sus[t] >= 2) S.sus[a] -= 1;
+    else if (S.sus[t] <= -1) S.sus[a] += 1;
+  }
+
+  // ───────────────────────── 게임 생성 ─────────────────────────
+  // seats: [{id, name, bot}] 4~7명. 자리 순서는 섞는다.
+  function newGame(seats, opts) {
+    var n = seats.length;
+    if (n < MINP || n > MAXP) throw new Error('players ' + n);
+    opts = opts || {};
+    seats = shuffle(seats.slice());
+    var roles = shuffle(ROLESET[n].slice());
+    var chars = shuffle(Object.keys(CHARS)).slice(0, n);
+    var S = {
+      gid: opts.gid || ('g' + Date.now().toString(36) + rnd(1e6).toString(36)),
+      v: 0, phase: 'play', opts: { draw: opts.draw || 3 },
+      P: [], deck: shuffle(CARDS.map(function (c) { return c.id; })), disc: [],
+      turn: 0, tn: 1, bangs: 0, st: [], log: [], ln: 0, win: null, sus: []
+    };
+    seats.forEach(function (s, i) {
+      var role = roles[i], ch = chars[i], max = CHARS[ch].hp + (role === 'sheriff' ? 1 : 0);
+      S.P.push({ id: s.id, name: s.name, bot: !!s.bot, role: role, ch: ch, hp: max, max: max, hand: [], tab: [], alive: true, shown: role === 'sheriff' });
+      S.sus.push(0);
+      if (role === 'sheriff') S.turn = i;
+    });
+    S.P.forEach(function (p, i) { give(S, i, p.hp); });
+    log(S, 'info', '게임 시작 — 보안관은 ' + S.P[S.turn].name + '. 턴마다 카드 ' + S.opts.draw + '장을 뽑습니다');
+    S.st = [{ t: 'turn', s: S.turn, ph: 'dyn' }];
+    log(S, 'turn', S.P[S.turn].name + '의 턴', { s: S.turn });
+    run(S);
+    return S;
+  }
+
+  function endTurn(S) {
+    var nx = nextAlive(S, S.turn);
+    S.turn = nx; S.tn++; S.bangs = 0;
+    S.st = [{ t: 'turn', s: nx, ph: 'dyn' }];
+    log(S, 'turn', S.P[nx].name + '의 턴', { s: nx });
+  }
+
+  function winner(S) {
+    var al = S.P.filter(function (p) { return p.alive; });
+    var sheriff = S.P.filter(function (p) { return p.role === 'sheriff'; })[0];
+    if (!sheriff.alive) return (al.length === 1 && al[0].role === 'renegade') ? 'renegade' : 'outlaw';
+    if (!al.some(function (p) { return p.role === 'outlaw' || p.role === 'renegade'; })) return 'law';
+    return null;
+  }
+  function finish(S, side) {
+    S.phase = 'over'; S.st = [];
+    var seats = [];
+    S.P.forEach(function (p, i) {
+      p.shown = true;
+      if ((side === 'law' && (p.role === 'sheriff' || p.role === 'deputy')) ||
+          (side === 'outlaw' && p.role === 'outlaw') ||
+          (side === 'renegade' && p.role === 'renegade' && p.alive)) seats.push(i);
+    });
+    S.win = { side: side, seats: seats };
+    var label = side === 'law' ? '보안관 편 승리' : side === 'outlaw' ? '무법자 승리' : '배신자 단독 승리';
+    log(S, 'win', '게임 종료 — ' + label);
+  }
+
+  // ───────────────────────── 자동 진행 ─────────────────────────
+  // 반환값 true = 진행됨(계속), false = 사람의 결정을 기다림
+  var AUTO = {
+    turn: function (S, f) {
+      var p = S.P[f.s], c;
+      if (f.ph === 'dyn') {
+        f.ph = 'jail';
+        c = tabCard(p, 'dynamite');
+        if (c >= 0) {
+          var safe = flip(S, f.s, function (d) { return !isBoom(d); }, '다이너마이트', true);
+          rm(p.tab, c);
+          if (!safe) {
+            S.disc.push(c);
+            log(S, 'hit', '다이너마이트 폭발! ' + p.name + ' 생명 −3', { s: f.s, boom: 1 });
+            S.st.push({ t: 'dmg', s: f.s, n: 3, a: -1, by: 'dynamite' });
+          } else {
+            var nx = nextAlive(S, f.s);
+            S.P[nx].tab.push(c);
+            log(S, 'info', '다이너마이트가 터지지 않고 ' + S.P[nx].name + '에게 넘어갔습니다', { s: nx });
+          }
+        }
+        return true;
+      }
+      if (f.ph === 'jail') {
+        f.ph = 'draw';
+        c = tabCard(p, 'jail');
+        if (c >= 0) {
+          var free = flip(S, f.s, isHeart, '감옥', false);
+          rm(p.tab, c); S.disc.push(c);
+          if (!free) { log(S, 'info', p.name + ' 감옥에 갇혀 턴을 건너뜁니다', { s: f.s }); endTurn(S); return true; }
+          log(S, 'info', p.name + ' 탈옥 성공', { s: f.s });
+        }
+        return true;
+      }
+      if (f.ph === 'draw') {
+        var N = S.opts.draw;
+        f.ph = 'play';
+        if (p.ch === 'jesse' && S.P.some(function (q, i) { return i !== f.s && q.alive && q.hand.length; })) {
+          S.st.push({ t: 'jesse', s: f.s }); return true;
+        }
+        if (p.ch === 'pedro' && S.disc.length) { S.st.push({ t: 'pedro', s: f.s }); return true; }
+        if (p.ch === 'kit') {
+          var cs = [];
+          for (var i = 0; i < N + 1; i++) { c = drawTop(S); if (c == null) break; cs.push(c); }
+          if (cs.length <= N) { cs.forEach(function (x) { p.hand.push(x); }); log(S, 'draw', p.name + ' 카드 ' + cs.length + '장 뽑음', { s: f.s }); }
+          else S.st.push({ t: 'kit', s: f.s, cards: cs });
+          return true;
+        }
+        if (p.ch === 'blackjack') {
+          var got = 0, extra = false;
+          for (var j = 0; j < N; j++) {
+            c = drawTop(S); if (c == null) break;
+            p.hand.push(c); got++;
+            if (j === 1) {
+              var d = CARDS[c]; extra = d.s === 'H' || d.s === 'D';
+              log(S, 'flip', p.name + ' 두 번째 카드 공개: ' + cardFace(c) + ' ' + cardName(c) + (extra ? ' → 1장 더' : ''), { s: f.s, c: c, ok: extra ? 1 : 0 });
+            }
+          }
+          if (extra) got += give(S, f.s, 1);
+          log(S, 'draw', p.name + ' 카드 ' + got + '장 뽑음', { s: f.s });
+          return true;
+        }
+        log(S, 'draw', p.name + ' 카드 ' + give(S, f.s, N) + '장 뽑음', { s: f.s });
+        return true;
+      }
+      return false; // ph === 'play': 턴 주인의 행동을 기다림
+    },
+    jesse: function () { return false; },
+    pedro: function () { return false; },
+    kit: function () { return false; },
+    sid: function () { return false; },
+    bang: function (S, f) {
+      var p = S.P[f.s];
+      if (!p.alive) { S.st.pop(); return true; }
+      if (!f.bd) {
+        f.bd = 1;
+        if (p.ch === 'jourdonnais' && f.need > 0 && flip(S, f.s, isHeart, '술통(능력)', false)) f.need--;
+        if (f.need > 0 && tabCard(p, 'barrel') >= 0 && flip(S, f.s, isHeart, '술통', false)) f.need--;
+        if (f.need <= 0) { log(S, 'dodge', p.name + ' 술통 덕에 피했습니다', { s: f.s }); S.st.pop(); return true; }
+      }
+      if (respCards(p, 'missed').length < f.need) {
+        S.st.pop(); S.st.push({ t: 'dmg', s: f.s, n: 1, a: f.a, by: f.by }); return true;
+      }
+      return false;
+    },
+    ind: function (S, f) {
+      var p = S.P[f.s];
+      if (!p.alive) { S.st.pop(); return true; }
+      if (!respCards(p, 'bang').length) { S.st.pop(); S.st.push({ t: 'dmg', s: f.s, n: 1, a: f.a, by: 'indians' }); return true; }
+      return false;
+    },
+    duel: function (S, f) {
+      var p = S.P[f.cur];
+      if (!respCards(p, 'bang').length) {
+        S.st.pop();
+        S.st.push({ t: 'dmg', s: f.cur, n: 1, a: f.cur === f.a ? f.b : f.a, by: 'duel', own: f.cur === f.a ? 1 : 0 });
+        return true;
+      }
+      return false;
+    },
+    gat: function (S, f) {
+      while (f.q.length) {
+        var t = f.q.shift();
+        if (S.P[t].alive) { S.st.push({ t: 'bang', s: t, a: f.a, need: 1, by: 'gatling' }); return true; }
+      }
+      S.st.pop(); return true;
+    },
+    indq: function (S, f) {
+      while (f.q.length) {
+        var t = f.q.shift();
+        if (S.P[t].alive) { S.st.push({ t: 'ind', s: t, a: f.a }); return true; }
+      }
+      S.st.pop(); return true;
+    },
+    store: function (S, f) {
+      if (!f.cards.length || f.i >= f.order.length) { f.cards.forEach(function (c) { S.disc.push(c); }); S.st.pop(); return true; }
+      if (f.cards.length === 1) {
+        var s = f.order[f.i], c = f.cards.pop();
+        S.P[s].hand.push(c);
+        log(S, 'draw', S.P[s].name + ' 잡화점에서 ' + cardName(c) + ' 가져감', { s: s, c: c });
+        S.st.pop(); return true;
+      }
+      return false;
+    },
+    dmg: function (S, f) {
+      S.st.pop();
+      var p = S.P[f.s];
+      if (!p.alive) return true;
+      p.hp -= f.n;
+      if (f.by !== 'dynamite') log(S, 'hit', p.name + ' 생명 −' + f.n + ' (남은 생명 ' + Math.max(0, p.hp) + ')', { s: f.s });
+      if (p.hp <= 0) {
+        var need = 1 - p.hp;
+        var beers = aliveSeats(S).length > 2 ? p.hand.filter(function (c) { return kindOf(c) === 'beer'; }) : [];
+        var useBeer = function (k) {
+          for (var i = 0; i < k; i++) { var b = beers[i]; rm(p.hand, b); S.disc.push(b); p.hp++; }
+          if (k) log(S, 'heal', p.name + ' 「맥주」 ' + k + '장으로 버팁니다', { s: f.s });
+        };
+        if (beers.length >= need) useBeer(need);
+        else if (p.ch === 'sid' && beers.length + Math.floor((p.hand.length - beers.length) / 2) >= need) {
+          useBeer(beers.length);
+          S.st.push({ t: 'sid', s: f.s, a: f.a, n: f.n, own: f.own || 0 });
+          return true;
+        }
+        if (p.hp <= 0) { S.st.push({ t: 'death', s: f.s, a: f.a }); return true; }
+      }
+      lifeLoss(S, f.s, f.n, f.a, f.own);
+      return true;
+    },
+    death: function (S, f) {
+      S.st.pop();
+      var p = S.P[f.s];
+      p.alive = false; p.shown = true; p.hp = 0;
+      log(S, 'death', p.name + ' 탈락 — 정체는 ' + ROLES[p.role].n, { s: f.s });
+      var w = winner(S);
+      if (w) { finish(S, w); return true; }
+      var all = p.hand.concat(p.tab); p.hand = []; p.tab = [];
+      var vs = -1;
+      S.P.forEach(function (q, i) { if (q.alive && q.ch === 'vulture') vs = i; });
+      if (vs >= 0 && all.length) {
+        all.forEach(function (c) { S.P[vs].hand.push(c); });
+        log(S, 'steal', S.P[vs].name + ' 탈락자의 카드 ' + all.length + '장을 챙겼습니다', { s: vs });
+      } else all.forEach(function (c) { S.disc.push(c); });
+      var k = f.a;
+      if (k >= 0 && k !== f.s && S.P[k].alive) {
+        if (p.role === 'outlaw') {
+          var g = give(S, k, 3);
+          log(S, 'draw', S.P[k].name + ' 무법자를 잡은 보상으로 카드 ' + g + '장', { s: k });
+        } else if (p.role === 'deputy' && S.P[k].role === 'sheriff') {
+          var sh = S.P[k];
+          sh.hand.concat(sh.tab).forEach(function (c) { S.disc.push(c); });
+          sh.hand = []; sh.tab = [];
+          log(S, 'discard', '보안관이 부관을 쓰러뜨렸습니다 — 보안관의 카드를 전부 버립니다', { s: k });
+        }
+      }
+      if (f.s === S.turn) { endTurn(S); return true; }
+      S.st.forEach(function (fr) { if (fr.q) fr.q = fr.q.filter(function (x) { return x !== f.s; }); });
+      return true;
+    }
+  };
+
+  // 생명을 잃고도 살아남았을 때 발동하는 능력
+  function lifeLoss(S, s, n, a, own) {
+    var p = S.P[s], i;
+    if (p.ch === 'bart') {
+      var g = give(S, s, n);
+      if (g) log(S, 'draw', p.name + ' 능력으로 카드 ' + g + '장 뽑음', { s: s });
+    }
+    if (p.ch === 'gringo' && a >= 0 && a !== s && !own && S.P[a].alive) {
+      var q = S.P[a], got = 0;
+      for (i = 0; i < n && q.hand.length; i++) { var c = q.hand.splice(rnd(q.hand.length), 1)[0]; p.hand.push(c); got++; }
+      if (got) log(S, 'steal', p.name + ' 능력으로 ' + q.name + '의 손패 ' + got + '장을 가져갔습니다', { s: s, t: a });
+    }
+  }
+
+  function suzy(S) {
+    for (var k = 0; k < S.st.length; k++) if (S.st[k].t === 'duel') return;
+    S.P.forEach(function (p, i) {
+      if (p.alive && p.ch === 'suzy' && !p.hand.length && give(S, i, 1)) log(S, 'draw', p.name + ' 손패가 비어 1장 뽑음', { s: i });
+    });
+  }
+
+  function run(S) {
+    var guard = 0;
+    while (S.phase === 'play') {
+      if (++guard > 5000) throw new Error('run overflow');
+      suzy(S);
+      var f = top(S);
+      if (!f) throw new Error('empty stack');
+      if (!AUTO[f.t](S, f)) break;
+    }
+  }
+
+  // ───────────────────────── 결정 대기 정보 ─────────────────────────
+  function pending(S) {
+    if (!S || S.phase !== 'play') return null;
+    var f = top(S);
+    if (!f) return null;
+    switch (f.t) {
+      case 'turn': return { seat: f.s, kind: 'play', f: f };
+      case 'duel': return { seat: f.cur, kind: 'duel', f: f };
+      case 'store': return { seat: f.order[f.i], kind: 'store', f: f };
+      case 'jesse': case 'pedro': case 'kit': case 'bang': case 'ind': case 'sid':
+        return { seat: f.s, kind: f.t, f: f };
+    }
+    return null;
+  }
+
+  // 손패의 카드 c를 지금 낼 수 있는지와 대상 목록
+  function playInfo(S, seat, c) {
+    var p = S.P[seat], k = kindOf(c);
+    var others = aliveSeats(S).filter(function (i) { return i !== seat; });
+    var no = function (why) { return { ok: false, why: why }; };
+    var ts;
+    if (k === 'missed') {
+      if (p.ch !== 'calamity') return no('맞는 순간에만 낼 수 있습니다');
+      k = 'bang';
+    }
+    switch (k) {
+      case 'bang':
+        if (!canBang(S, seat)) return no('이번 턴에는 「뱅!」을 이미 썼습니다');
+        var rg = range(p);
+        ts = others.filter(function (t) { return dist(S, seat, t) <= rg; });
+        if (!ts.length) return no('사거리(' + rg + ') 안에 상대가 없습니다');
+        return { ok: true, targets: ts };
+      case 'beer':
+        if (aliveSeats(S).length <= 2) return no('2명만 남으면 맥주는 효과가 없습니다');
+        if (p.hp >= p.max) return no('생명이 이미 가득합니다');
+        return { ok: true };
+      case 'panic':
+        ts = others.filter(function (t) { return dist(S, seat, t) <= 1 && (S.P[t].hand.length || S.P[t].tab.length); });
+        if (!ts.length) return no('거리 1 안에 카드를 가진 상대가 없습니다');
+        return { ok: true, targets: ts, pick: true };
+      case 'catbalou':
+        ts = others.filter(function (t) { return S.P[t].hand.length || S.P[t].tab.length; });
+        if (!ts.length) return no('카드를 가진 상대가 없습니다');
+        return { ok: true, targets: ts, pick: true };
+      case 'duel':
+        return { ok: true, targets: others };
+      case 'jail':
+        ts = others.filter(function (t) { return S.P[t].role !== 'sheriff' && tabCard(S.P[t], 'jail') < 0; });
+        if (!ts.length) return no('감옥에 넣을 수 있는 상대가 없습니다');
+        return { ok: true, targets: ts };
+      case 'dynamite': case 'barrel': case 'scope': case 'mustang':
+        if (tabCard(p, k) >= 0) return no('같은 카드가 이미 놓여 있습니다');
+        return { ok: true };
+      default:
+        return { ok: true };
+    }
+  }
+
+  // ───────────────────────── 행동 처리 ─────────────────────────
+  var OK = { ok: true };
+  function bad(m) { return { ok: false, err: m }; }
+  function distinctIn(d, hand) {
+    for (var i = 0; i < d.length; i++) {
+      if (hand.indexOf(d[i]) < 0) return false;
+      if (d.indexOf(d[i]) !== i) return false;
+    }
+    return true;
+  }
+  function names(cs) { return cs.map(cardName).join(' '); }
+
+  function actPlay(S, seat, a) {
+    var p = S.P[seat], c, t, q;
+    if (a.a === 'end') {
+      var ex = Math.max(0, p.hand.length - p.hp), d = a.d || [];
+      if (d.length !== ex || !distinctIn(d, p.hand)) return bad(ex ? '카드 ' + ex + '장을 골라 버려야 합니다' : '버릴 필요가 없습니다');
+      d.forEach(function (x) { rm(p.hand, x); S.disc.push(x); });
+      if (ex) log(S, 'discard', p.name + ' 손패 초과로 버림: ' + names(d), { s: seat });
+      endTurn(S);
+      return OK;
+    }
+    if (a.a === 'sid') {
+      if (p.ch !== 'sid') return bad('쓸 수 없는 능력입니다');
+      if (p.hp >= p.max) return bad('생명이 이미 가득합니다');
+      d = a.c || [];
+      if (d.length !== 2 || !distinctIn(d, p.hand)) return bad('손패 2장을 골라야 합니다');
+      d.forEach(function (x) { rm(p.hand, x); S.disc.push(x); });
+      p.hp++;
+      log(S, 'heal', p.name + ' 카드 2장을 버리고 생명 +1', { s: seat });
+      return OK;
+    }
+    if (a.a !== 'play') return bad('알 수 없는 행동');
+    c = a.c;
+    if (p.hand.indexOf(c) < 0) return bad('손에 없는 카드입니다');
+    var inf = playInfo(S, seat, c);
+    if (!inf.ok) return bad(inf.why);
+    t = a.t;
+    if (inf.targets) {
+      if (inf.targets.indexOf(t) < 0) return bad('대상을 고를 수 없습니다');
+      q = S.P[t];
+      if (inf.pick) {
+        if (a.x === 'h') { if (!q.hand.length) return bad('상대 손패가 없습니다'); }
+        else if (q.tab.indexOf(a.x) < 0) return bad('상대에게 없는 카드입니다');
+      }
+    }
+    var k = kindOf(c), K = KIND[k], ek = k === 'missed' ? 'bang' : k;
+    rm(p.hand, c);
+    if (K.g === 'act') S.disc.push(c);
+    var tn = inf.targets ? q.name : '';
+    switch (ek) {
+      case 'bang':
+        S.bangs++;
+        log(S, 'play', p.name + ' → ' + tn + ' ' + cardName(c) + (k === 'missed' ? '을 「뱅!」으로' : ''), { s: seat, t: t, c: c });
+        suspect(S, seat, t);
+        S.st.push({ t: 'bang', s: t, a: seat, need: p.ch === 'slab' ? 2 : 1, by: 'bang' });
+        break;
+      case 'beer':
+        p.hp++;
+        log(S, 'heal', p.name + ' 「맥주」 생명 +1', { s: seat, c: c });
+        break;
+      case 'saloon':
+        S.P.forEach(function (x) { if (x.alive && x.hp < x.max) x.hp++; });
+        log(S, 'heal', p.name + ' 「주점」 — 모두 생명 +1', { s: seat, c: c });
+        break;
+      case 'stagecoach':
+        log(S, 'draw', p.name + ' 「역마차」 카드 ' + give(S, seat, 2) + '장 뽑음', { s: seat, c: c });
+        break;
+      case 'wellsfargo':
+        log(S, 'draw', p.name + ' 「웰스 파고」 카드 ' + give(S, seat, 3) + '장 뽑음', { s: seat, c: c });
+        break;
+      case 'panic': case 'catbalou':
+        var x = a.x, fromHand = x === 'h';
+        if (fromHand) x = q.hand.splice(rnd(q.hand.length), 1)[0]; else rm(q.tab, x);
+        suspect(S, seat, t);
+        if (ek === 'panic') {
+          p.hand.push(x);
+          log(S, 'steal', p.name + ' → ' + tn + ' 「강탈!」 ' + (fromHand ? '손패 1장' : cardName(x)) + ' 빼앗음', { s: seat, t: t, c: c });
+        } else {
+          S.disc.push(x);
+          log(S, 'steal', p.name + ' → ' + tn + ' 「캣 벌루」 ' + cardName(x) + ' 버리게 함', { s: seat, t: t, c: c });
+        }
+        break;
+      case 'gatling':
+        log(S, 'play', p.name + ' 「기관총」 — 모두에게 발사!', { s: seat, c: c });
+        S.st.push({ t: 'gat', a: seat, q: orderAfter(S, seat) });
+        break;
+      case 'indians':
+        log(S, 'play', p.name + ' 「인디언!」 — 모두 「뱅!」을 버리거나 맞습니다', { s: seat, c: c });
+        S.st.push({ t: 'indq', a: seat, q: orderAfter(S, seat) });
+        break;
+      case 'duel':
+        log(S, 'play', p.name + ' → ' + tn + ' 「결투」 신청', { s: seat, t: t, c: c });
+        suspect(S, seat, t);
+        S.st.push({ t: 'duel', a: seat, b: t, cur: t });
+        break;
+      case 'store':
+        var cs = [], n = aliveSeats(S).length;
+        for (var i = 0; i < n; i++) { var dc = drawTop(S); if (dc == null) break; cs.push(dc); }
+        log(S, 'play', p.name + ' 「잡화점」 — ' + names(cs), { s: seat, c: c });
+        S.st.push({ t: 'store', cards: cs, order: [seat].concat(orderAfter(S, seat)), i: 0 });
+        break;
+      case 'jail':
+        q.tab.push(c);
+        suspect(S, seat, t);
+        log(S, 'play', p.name + ' → ' + tn + ' 「감옥」', { s: seat, t: t, c: c });
+        break;
+      default: // 내 앞에 놓는 장비
+        if (K.g === 'wp') {
+          var w = weaponCard(p);
+          if (w >= 0) { rm(p.tab, w); S.disc.push(w); }
+        }
+        p.tab.push(c);
+        log(S, 'play', p.name + ' ' + cardName(c) + ' 장착', { s: seat, c: c });
+    }
+    return OK;
+  }
+
+  function act(S, seat, a) {
+    var pd = pending(S);
+    if (!pd) return bad('진행 중인 게임이 아닙니다');
+    if (pd.seat !== seat) return bad('지금은 ' + S.P[pd.seat].name + '의 차례입니다');
+    if (!a || typeof a !== 'object') return bad('잘못된 행동');
+    var f = pd.f, p = S.P[seat], r = OK, cs, c, i, N = S.opts.draw;
+    switch (pd.kind) {
+      case 'play':
+        r = actPlay(S, seat, a);
+        break;
+      case 'bang':
+        if (a.a === 'hit') { S.st.pop(); S.st.push({ t: 'dmg', s: seat, n: 1, a: f.a, by: f.by }); break; }
+        if (a.a !== 'miss') return bad('알 수 없는 행동');
+        cs = respCards(p, 'missed');
+        cs.sort(function (x, y) { return (kindOf(x) === 'missed' ? 0 : 1) - (kindOf(y) === 'missed' ? 0 : 1); });
+        cs = cs.slice(0, f.need);
+        if (cs.length < f.need) return bad('「빗나감!」이 모자랍니다');
+        cs.forEach(function (x) { rm(p.hand, x); S.disc.push(x); });
+        log(S, 'dodge', p.name + ' ' + names(cs) + ' — 피했습니다', { s: seat, c: cs[0] });
+        S.st.pop();
+        break;
+      case 'ind':
+        if (a.a === 'hit') { S.st.pop(); S.st.push({ t: 'dmg', s: seat, n: 1, a: f.a, by: 'indians' }); break; }
+        if (a.a !== 'give') return bad('알 수 없는 행동');
+        cs = respCards(p, 'bang');
+        cs.sort(function (x, y) { return (kindOf(x) === 'bang' ? 0 : 1) - (kindOf(y) === 'bang' ? 0 : 1); });
+        c = cs[0]; rm(p.hand, c); S.disc.push(c);
+        log(S, 'dodge', p.name + ' ' + cardName(c) + '을 버려 인디언을 막았습니다', { s: seat, c: c });
+        S.st.pop();
+        break;
+      case 'duel':
+        var other = f.cur === f.a ? f.b : f.a;
+        if (a.a === 'hit') { S.st.pop(); S.st.push({ t: 'dmg', s: seat, n: 1, a: other, by: 'duel', own: seat === f.a ? 1 : 0 }); break; }
+        if (a.a !== 'give') return bad('알 수 없는 행동');
+        cs = respCards(p, 'bang');
+        cs.sort(function (x, y) { return (kindOf(x) === 'bang' ? 0 : 1) - (kindOf(y) === 'bang' ? 0 : 1); });
+        c = cs[0]; rm(p.hand, c); S.disc.push(c);
+        log(S, 'play', p.name + ' 결투에서 ' + cardName(c) + '으로 받아칩니다', { s: seat, t: other, c: c });
+        f.cur = other;
+        break;
+      case 'store':
+        if (a.a !== 'take' || f.cards.indexOf(a.c) < 0) return bad('고를 수 없는 카드입니다');
+        rm(f.cards, a.c); p.hand.push(a.c); f.i++;
+        log(S, 'draw', p.name + ' 잡화점에서 ' + cardName(a.c) + ' 가져감', { s: seat, c: a.c });
+        break;
+      case 'jesse':
+        if (a.a !== 'pick') return bad('알 수 없는 행동');
+        if (a.from >= 0) {
+          var q = S.P[a.from];
+          if (!q || a.from === seat || !q.alive || !q.hand.length) return bad('가져올 수 없는 상대입니다');
+          p.hand.push(q.hand.splice(rnd(q.hand.length), 1)[0]);
+          i = 1 + give(S, seat, N - 1);
+          log(S, 'steal', p.name + ' ' + q.name + '의 손에서 1장, 덱에서 ' + (i - 1) + '장 뽑음', { s: seat, t: a.from });
+        } else log(S, 'draw', p.name + ' 카드 ' + give(S, seat, N) + '장 뽑음', { s: seat });
+        S.st.pop();
+        break;
+      case 'pedro':
+        if (a.a !== 'pick') return bad('알 수 없는 행동');
+        if (a.disc && S.disc.length) {
+          c = S.disc.pop(); p.hand.push(c);
+          i = give(S, seat, N - 1);
+          log(S, 'draw', p.name + ' 버린 더미에서 ' + cardName(c) + ', 덱에서 ' + i + '장 뽑음', { s: seat, c: c });
+        } else log(S, 'draw', p.name + ' 카드 ' + give(S, seat, N) + '장 뽑음', { s: seat });
+        S.st.pop();
+        break;
+      case 'kit':
+        if (a.a !== 'pick' || f.cards.indexOf(a.back) < 0) return bad('되돌릴 카드를 고르세요');
+        f.cards.forEach(function (x) { if (x !== a.back) p.hand.push(x); });
+        S.deck.push(a.back);
+        log(S, 'draw', p.name + ' 카드 ' + (f.cards.length - 1) + '장 뽑음 (1장은 덱 위로)', { s: seat });
+        S.st.pop();
+        break;
+      case 'sid':
+        if (a.a === 'die') { S.st.pop(); S.st.push({ t: 'death', s: seat, a: f.a }); break; }
+        if (a.a !== 'sid') return bad('알 수 없는 행동');
+        cs = a.c || [];
+        var want = 2 * (1 - p.hp);
+        if (cs.length !== want || !distinctIn(cs, p.hand)) return bad('손패 ' + want + '장을 골라야 합니다');
+        cs.forEach(function (x) { rm(p.hand, x); S.disc.push(x); });
+        p.hp = 1;
+        log(S, 'heal', p.name + ' 카드 ' + want + '장을 버리고 버팁니다', { s: seat });
+        S.st.pop();
+        lifeLoss(S, seat, f.n, f.a, f.own);
+        break;
+      default:
+        return bad('알 수 없는 상태');
+    }
+    if (!r.ok) return r;
+    run(S);
+    return OK;
+  }
+
+  // 가능한 행동을 모두 나열 (봇·자동 검증용). 버릴 카드 조합처럼 경우가 많은 것은 대표 하나만.
+  function legalActions(S, seat) {
+    var pd = pending(S), out = [];
+    if (!pd || pd.seat !== seat) return out;
+    var p = S.P[seat], f = pd.f;
+    switch (pd.kind) {
+      case 'play':
+        p.hand.forEach(function (c) {
+          var inf = playInfo(S, seat, c);
+          if (!inf.ok) return;
+          if (!inf.targets) { out.push({ a: 'play', c: c }); return; }
+          inf.targets.forEach(function (t) {
+            if (!inf.pick) { out.push({ a: 'play', c: c, t: t }); return; }
+            if (S.P[t].hand.length) out.push({ a: 'play', c: c, t: t, x: 'h' });
+            S.P[t].tab.forEach(function (tc) { out.push({ a: 'play', c: c, t: t, x: tc }); });
+          });
+        });
+        if (p.ch === 'sid' && p.hp < p.max && p.hand.length >= 2) out.push({ a: 'sid', c: shuffle(p.hand.slice()).slice(0, 2) });
+        out.push({ a: 'end', d: shuffle(p.hand.slice()).slice(0, Math.max(0, p.hand.length - p.hp)) });
+        break;
+      case 'bang': out.push({ a: 'miss' }, { a: 'hit' }); break;
+      case 'ind': case 'duel': out.push({ a: 'give' }, { a: 'hit' }); break;
+      case 'store': f.cards.forEach(function (c) { out.push({ a: 'take', c: c }); }); break;
+      case 'jesse':
+        out.push({ a: 'pick', from: -1 });
+        S.P.forEach(function (q, i) { if (i !== seat && q.alive && q.hand.length) out.push({ a: 'pick', from: i }); });
+        break;
+      case 'pedro': out.push({ a: 'pick', disc: true }, { a: 'pick', disc: false }); break;
+      case 'kit': f.cards.forEach(function (c) { out.push({ a: 'pick', back: c }); }); break;
+      case 'sid':
+        out.push({ a: 'sid', c: shuffle(p.hand.slice()).slice(0, 2 * (1 - p.hp)) }, { a: 'die' });
+        break;
+    }
+    return out;
+  }
+
+  return {
+    KIND: KIND, CARDS: CARDS, CHARS: CHARS, ROLES: ROLES, ROLESET: ROLESET, MINP: MINP, MAXP: MAXP,
+    SUITL: SUITL, RANKL: RANKL,
+    newGame: newGame, act: act, run: run, pending: pending, playInfo: playInfo, legalActions: legalActions,
+    dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
+    tabCard: tabCard, weaponCard: weaponCard, kindOf: kindOf, cardName: cardName, cardFace: cardFace,
+    winner: winner, setRng: setRng, rnd: rnd, shuffle: shuffle
+  };
+});
+
+</script>
+<script>
+/* bot.js — 빈자리를 채우는 간단한 봇. 공개 정보와 자기 손패만 보고 판단한다. */
+(function (root, factory) {
+  var E = (typeof module === 'object' && module.exports) ? require('./engine.js') : root.Engine;
+  var B = factory(E);
+  if (typeof module === 'object' && module.exports) module.exports = B;
+  else root.Bot = B;
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+  var K = E.KIND, kindOf = E.kindOf;
+  var BASE = {
+    beer: 9, missed: 7, bang: 6, barrel: 8, mustang: 7, scope: 6, wellsfargo: 8, stagecoach: 7, gatling: 7,
+    indians: 6, duel: 5, panic: 7, catbalou: 6, jail: 6, saloon: 4, store: 5, dynamite: 3,
+    volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6
+  };
+
+  // 이 카드가 나에게 얼마나 쓸모 있는가
+  function value(S, seat, c) {
+    var p = S.P[seat], k = kindOf(c), v = BASE[k] || 4;
+    if (K[k].g === 'eq' && k !== 'jail' && E.tabCard(p, k) >= 0) v = 1;
+    if (K[k].g === 'wp' && K[k].rng <= E.range(p)) v = 1;
+    if (k === 'beer' && E.aliveSeats(S).length <= 2) v = 0;
+    if (p.ch === 'calamity' && (k === 'bang' || k === 'missed')) v = 7;
+    return v;
+  }
+  function sortByValue(S, seat, cs, desc) {
+    return cs.slice().sort(function (a, b) { return desc ? value(S, seat, b) - value(S, seat, a) : value(S, seat, a) - value(S, seat, b); });
+  }
+
+  // 아직 정체가 드러나지 않은 생존자들(보안관·나 제외)의 역할 구성. 탈락자의 역할은 공개 정보다.
+  function hiddenRoles(S, seat) {
+    var pool = E.ROLESET[S.P.length].slice();
+    var take = function (r) { var i = pool.indexOf(r); if (i >= 0) pool.splice(i, 1); };
+    take('sheriff');
+    S.P.forEach(function (p) { if (!p.alive) take(p.role); });
+    if (S.P[seat].role !== 'sheriff') take(S.P[seat].role);
+    return pool;
+  }
+
+  // 공격 대상 후보를 우선순위 순으로. loose = 카드가 남아돌 때는 기준을 느슨하게
+  function foes(S, seat, loose) {
+    var me = S.P[seat];
+    var al = E.aliveSeats(S).filter(function (i) { return i !== seat; });
+    var sheriff = -1;
+    S.P.forEach(function (p, i) { if (p.role === 'sheriff') sheriff = i; });
+    var pool = hiddenRoles(S, seat);
+    var count = function (r) { return pool.filter(function (x) { return x === r; }).length; };
+    var lawFoes = pool.length ? (pool.length - count('deputy')) / pool.length : 0; // 숨은 사람 중 보안관의 적 비율
+    var pals = pool.length ? count('outlaw') / pool.length : 0;                     // 숨은 사람 중 무법자 비율
+    if (S.tn > 60) loose = true; // 판이 늘어지면 과감해진다
+    var score = {};
+    al.forEach(function (i) {
+      var q = S.P[i], sus = S.sus[i], s = 0;
+      switch (me.role) {
+        case 'outlaw':
+          if (i === sheriff) s = 100;
+          else if (pals === 0) s = 3;
+          else s = sus >= 2 ? (loose && pals < 0.5 ? 0.5 : -5) : 3 - sus * 0.2;
+          break;
+        case 'sheriff': case 'deputy':
+          if (i === sheriff) s = -100;
+          else if (lawFoes === 1) s = 20 + sus * 0.1;
+          else if (sus > 0) s = 10 + sus;
+          else s = (loose && lawFoes >= 0.5) ? 1 + sus * 0.01 : -1;
+          break;
+        default: // 배신자: 보안관은 맨 마지막
+          s = i === sheriff ? (al.length === 1 ? 100 : -100) : 5 + Math.max(-3, Math.min(3, sus)) + q.hp * 0.1;
+      }
+      score[i] = s;
+    });
+    return al.filter(function (i) { return score[i] > 0; }).sort(function (a, b) { return score[b] - score[a]; });
+  }
+
+  function pickFrom(S, t) { // 강탈·캣 벌루로 노릴 카드: 놓인 카드 중 값진 것, 없으면 손패
+    var q = S.P[t], best = null, bv = -1;
+    q.tab.forEach(function (c) {
+      var k = kindOf(c), v = k === 'jail' || k === 'dynamite' ? 0 : (BASE[k] || 4);
+      if (v > bv) { bv = v; best = c; }
+    });
+    if (best != null && (bv >= 6 || !q.hand.length)) return best;
+    return q.hand.length ? 'h' : best;
+  }
+
+  function playTurn(S, seat) {
+    var p = S.P[seat], hand = p.hand.slice(), info = {}, c, t, i;
+    hand.forEach(function (x) { info[x] = E.playInfo(S, seat, x); });
+    var of = function (k) { return hand.filter(function (x) { return kindOf(x) === k && info[x].ok; }); };
+    var first = function (ts, fz) { for (var j = 0; j < fz.length; j++) if (ts.indexOf(fz[j]) >= 0) return fz[j]; return null; };
+    var sheriff = S.P.filter(function (q) { return q.role === 'sheriff'; })[0];
+
+    var eq = ['barrel', 'mustang', 'scope'];
+    for (i = 0; i < eq.length; i++) if ((c = of(eq[i])[0]) != null) return { a: 'play', c: c };
+    var wps = hand.filter(function (x) { return K[kindOf(x)].g === 'wp'; }).sort(function (a, b) { return K[kindOf(b)].rng - K[kindOf(a)].rng; });
+    if (wps.length && K[kindOf(wps[0])].rng > E.range(p)) return { a: 'play', c: wps[0] };
+    var dr = ['wellsfargo', 'stagecoach', 'store'];
+    for (i = 0; i < dr.length; i++) if ((c = of(dr[i])[0]) != null) return { a: 'play', c: c };
+    if (p.hp < p.max) {
+      if ((c = of('beer')[0]) != null) return { a: 'play', c: c };
+      if ((c = of('saloon')[0]) != null) return { a: 'play', c: c };
+    }
+    if ((c = of('dynamite')[0]) != null && p.hp >= 3 && E.rnd(2)) return { a: 'play', c: c };
+
+    var fz = foes(S, seat, hand.length > p.hp);
+    if (fz.length) {
+      if ((c = of('jail')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t };
+      if ((c = of('panic')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
+      if ((c = of('catbalou')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
+      var riskSheriff = p.role !== 'outlaw' && p.role !== 'sheriff' && sheriff.alive && sheriff.hp <= 1 && E.aliveSeats(S).length > 2;
+      if (!riskSheriff) {
+        if ((c = of('gatling')[0]) != null) return { a: 'play', c: c };
+        if ((c = of('indians')[0]) != null) return { a: 'play', c: c };
+      }
+      var myBangs = E.respCards(p, 'bang').length;
+      if ((c = of('duel')[0]) != null && myBangs >= 1) {
+        t = first(info[c].targets, fz);
+        if (t != null && (myBangs >= 2 || S.P[t].hand.length <= 2)) return { a: 'play', c: c, t: t };
+      }
+      var bangs = of('bang');
+      if (p.ch === 'calamity') { var ms = of('missed'); if (ms.length >= 2) bangs = bangs.concat(ms.slice(1)); }
+      if (bangs.length && (t = first(info[bangs[0]].targets, fz)) != null) return { a: 'play', c: bangs[0], t: t };
+    }
+    if (p.ch === 'sid' && p.hp < p.max && hand.length >= 2) {
+      var low = sortByValue(S, seat, hand);
+      if (hand.length > p.hp || value(S, seat, low[1]) <= 4) return { a: 'sid', c: low.slice(0, 2) };
+    }
+    return { a: 'end', d: sortByValue(S, seat, p.hand).slice(0, Math.max(0, p.hand.length - p.hp)) };
+  }
+
+  function choose(S, seat) {
+    var pd = E.pending(S);
+    if (!pd || pd.seat !== seat) return null;
+    var p = S.P[seat], f = pd.f;
+    switch (pd.kind) {
+      case 'play': return playTurn(S, seat);
+      case 'bang': return { a: 'miss' };
+      case 'ind': case 'duel': return { a: 'give' };
+      case 'store': return { a: 'take', c: sortByValue(S, seat, f.cards, true)[0] };
+      case 'jesse':
+        var fz = foes(S, seat, true).filter(function (i) { return S.P[i].hand.length; });
+        return { a: 'pick', from: fz.length && E.rnd(3) === 0 ? fz[0] : -1 };
+      case 'pedro': return { a: 'pick', disc: value(S, seat, S.disc[S.disc.length - 1]) >= 6 };
+      case 'kit': return { a: 'pick', back: sortByValue(S, seat, f.cards)[0] };
+      case 'sid': return { a: 'sid', c: sortByValue(S, seat, p.hand).slice(0, 2 * (1 - p.hp)) };
+    }
+    return null;
+  }
+
+  return { choose: choose, value: value, foes: foes };
+});
+
+</script>
+<script>
+/* app.js — 화면과 온라인 동기화.
+ *
+ * 온라인 구조: 서버 프로그램 없이, 계정 없이 쓰는 공개 중계 서버(MQTT)를 통해 방 하나가 "게임 상태 JSON 한 덩어리"를 공유한다.
+ *  - 지금 결정할 사람의 기기가 다음 상태를 계산해 올리고(버전 +1), 모두가 가장 새 버전을 따른다.
+ *  - 상태는 중계 서버에 "보관(retained)"되므로 새로고침·재접속해도 이어진다. 보관이 사라져도 접속 중인 사람이 다시 올린다.
+ */
+(function () {
+  'use strict';
+  var E = window.Engine, Bot = window.Bot, K = E.KIND, CH = E.CHARS, RO = E.ROLES;
+
+  // 중계 서버 목록. 방 코드 끝자리 숫자가 이 목록의 순번이다. 전용 서버가 생기면 여기만 바꾸면 된다.
+  var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('mq')) BROKERS = qs.get('mq').split(',').map(function (u) { return /^wss?:\/\/[^/]+$/.test(u) ? u + '/mqtt' : u; }); // 점검·전용 서버용
+  var TOPIC = 'bang3k/v1/';
+  var DRAW = 3; // 턴마다 뽑는 장수 (하우스 룰)
+  var TITLE = '뱅! 3장 룰';
+  var SPEED = qs.get('fast') ? 0.02 : 1; // 점검용: 봇 속도
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  var LS = {
+    get: function (k) { try { return localStorage.getItem('bang3.' + k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem('bang3.' + k, v); } catch (e) {} },
+    prune: function (keep) {
+      try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('bang3.s.') === 0 && k !== 'bang3.s.' + keep) localStorage.removeItem(k); } } catch (e) {}
+    }
+  };
+  function purgeMq() {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && /^(Sent|Received):/.test(k) && k.indexOf(':b3') > 0) localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+  var ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function rid(n) { var s = ''; for (var i = 0; i < n; i++) s += ABC[E.rnd(ABC.length)]; return s; }
+
+  var my = { pid: qs.get('pid') || LS.get('pid') || rid(10), name: LS.get('name') || '' };
+  if (!qs.get('pid')) LS.set('pid', my.pid);
+
+  var room = null;      // {id, b, code, creator, local, joinT}
+  var net = null;
+  var S = null;         // 게임 상태 (없으면 대기실)
+  var meta = null;      // {h: 방장 pid, hn: 방장 이름, bots: 봇 수}
+  var pres = {};        // pid → {n, on, t}
+  var seen = null, everUp = false, netErr = 0, blocked = false; // blocked = 이 화면에서 외부 연결 자체가 금지됨(앱 안 미리보기 등)
+  var healT = 0, syncT = 0, botT = 0, toastT = 0;
+  var ui = { sel: null, mode: null, pick: [], sheet: null };
+  var soloN = 5, invite = null, curScr = '';
+  var shown = { intro: '', over: '' }, prevHp = {}, prevHand = {}, lastLn = 0, lastPend = '', touched = false;
+
+  // ───────────────────────── 통신 ─────────────────────────
+  function Net(roomId, bi, cb) { this.root = TOPIC + roomId + '/'; this.url = BROKERS[bi]; this.cb = cb; this.c = null; this.up = false; this.dead = false; this.tries = 0; this.rt = 0; }
+  Net.prototype.open = function () {
+    var self = this, c;
+    if (this.dead) return;
+    clearTimeout(this.rt);
+    if (typeof Paho === 'undefined') { this.cb.fail('nolib'); return; }
+    try { c = new Paho.Client(this.url, 'b3' + my.pid + rid(4)); } catch (e) { this.tries++; this.cb.fail('ws'); this.retry(); return; }
+    this.c = c;
+    var will = new Paho.Message(JSON.stringify({ off: 1, n: my.name }));
+    will.destinationName = this.root + 'p/' + my.pid; will.qos = 1; will.retained = true;
+    c.onMessageArrived = function (m) {
+      if (self.c !== c) return;
+      var d; try { d = JSON.parse(m.payloadString); } catch (e) { return; }
+      try { self.cb.msg(m.destinationName.slice(self.root.length), d); } catch (e) { if (window.console) console.error(e); }
+    };
+    c.onConnectionLost = function () { if (self.c !== c) return; self.up = false; self.cb.down(); self.retry(); };
+    try {
+      c.connect({
+        timeout: 6, keepAliveInterval: 20, cleanSession: true, mqttVersion: 4, willMessage: will,
+        onSuccess: function () {
+          if (self.c !== c || self.dead) { try { c.disconnect(); } catch (e) {} return; }
+          self.up = true; self.tries = 0;
+          try { c.subscribe(self.root + '#', { qos: 1 }); } catch (e) {}
+          self.cb.up();
+        },
+        onFailure: function () { if (self.c !== c) return; self.up = false; self.tries++; self.cb.fail('conn'); self.retry(); }
+      });
+    } catch (e) { this.tries++; this.cb.fail('ws'); this.retry(); }
+  };
+  Net.prototype.retry = function () {
+    var self = this;
+    if (this.dead || blocked) return;
+    clearTimeout(this.rt);
+    this.rt = setTimeout(function () { self.open(); }, Math.min(8000, 700 * Math.pow(1.6, this.tries)));
+  };
+  Net.prototype.pub = function (t, d, retain) {
+    if (!this.up) return false;
+    try { var m = new Paho.Message(JSON.stringify(d)); m.destinationName = this.root + t; m.qos = 1; m.retained = !!retain; this.c.send(m); return true; } catch (e) { return false; }
+  };
+  Net.prototype.close = function () {
+    this.pub('p/' + my.pid, { off: 1, n: my.name }, true);
+    this.dead = true; this.up = false; clearTimeout(this.rt);
+    var c = this.c; this.c = null;
+    setTimeout(function () { try { c.disconnect(); } catch (e) {} }, 150);
+  };
+
+  // 어느 상태가 더 새것인가: ① 판 시작 시각(ep) ② 버전(v) ③ 같은 버전이 둘이면 nonce가 작은 쪽으로 모두가 수렴
+  function newer(a, b) {
+    var ea = a.ep || 0, eb = b.ep || 0;
+    if (ea !== eb) return ea > eb;
+    return a.v > b.v || (a.v === b.v && a.nonce !== b.nonce && String(a.nonce) < String(b.nonce));
+  }
+  function nextEp() { return Math.max(Date.now(), ((S && S.ep) || 0) + 1); }
+  function announce() { if (net) net.pub('p/' + my.pid, { n: my.name, on: 1, t: room.joinT }, true); }
+  function pubMeta() { if (net && meta) net.pub('m', meta, true); }
+  function persist() { if (room && !room.local && S) LS.set('s.' + room.id, JSON.stringify(S)); }
+  function healSoon() {
+    clearTimeout(healT);
+    healT = setTimeout(function () { if (S && net && net.up) net.pub('s', S, true); }, 250 + E.rnd(700));
+  }
+
+  function onMsg(t, d) {
+    if (!room || !d || typeof d !== 'object') return;
+    if (t === 'm') { if (!room.creator) { meta = d; render(); } return; } // 방을 만든 사람은 자기 설정이 기준
+    if (t === 'q') { // 새로 들어온 사람의 "지금 상황 알려줘": 보관 기능이 약한 서버에서도 맞춰지도록 각자 다시 알린다
+      if (d.from !== my.pid) { announce(); if (isHost()) pubMeta(); if (S) healSoon(); }
+      return;
+    }
+    if (t === 's') { onState(d); return; }
+    if (t.slice(0, 2) === 'p/') {
+      var pid = t.slice(2);
+      if (d.off) {
+        if (pid === my.pid && net && net.up) { announce(); return; } // 예전 연결의 끊김 알림이 늦게 온 것
+        pres[pid] = { n: (pres[pid] && pres[pid].n) || d.n || '', on: 0, t: (pres[pid] && pres[pid].t) || 0 };
+      } else pres[pid] = { n: String(d.n || '').slice(0, 10), on: 1, t: +d.t || 0 };
+      render();
+    }
+  }
+  function onState(R) {
+    if (typeof R.v !== 'number' || !R.phase) return;
+    if (!seen || newer(R, seen)) seen = { ep: R.ep, v: R.v, nonce: R.nonce };
+    if (!S || newer(R, S)) adopt(R);
+    else if (newer(S, R)) healSoon();
+    else clearTimeout(healT);
+  }
+  function adopt(R) {
+    var g = S && S.gid;
+    S = R; persist(); clearTimeout(healT);
+    if (S.gid !== g) resetUi();
+    afterState();
+    if (intents.length) pumpIntents();
+  }
+  function commit(T) {
+    T.v = ((S && S.v) || 0) + 1; T.nonce = rid(6);
+    var g = S && S.gid;
+    S = T; persist();
+    if (net) net.pub('s', S, true);
+    if (S.gid !== g) resetUi();
+    afterState();
+  }
+  function afterState() { fixUi(); render(); scheduleBots(); }
+  function resetUi() { ui.sel = null; ui.mode = null; ui.pick = []; ui.sheet = null; prevHp = {}; prevHand = {}; lastLn = 0; }
+
+  // ───────────────────────── 방 드나들기 ─────────────────────────
+  function parseCode(s) {
+    s = String(s || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!/^[A-HJ-NP-Z2-9]{6}[0-9]$/.test(s)) return null;
+    var b = +s[6];
+    if (b >= BROKERS.length) return null;
+    return { id: s.slice(0, 6), b: b, code: s };
+  }
+  function ensureName() {
+    var el = $('nm');
+    if (el) my.name = el.value.trim().slice(0, 10);
+    if (!my.name) { toast('이름을 먼저 적어 주세요'); if (el) el.focus(); return false; }
+    LS.set('name', my.name);
+    return true;
+  }
+  function setHash(code) { try { history.replaceState(null, '', location.pathname + location.search + (code ? '#' + code : '')); } catch (e) { try { location.hash = code || ''; } catch (e2) {} } }
+  function enter(r, creator) {
+    room = { id: r.id, b: r.b, code: r.id + r.b, creator: !!creator || LS.get('host.' + r.id) === '1', local: false, joinT: Date.now() };
+    if (creator) LS.set('host.' + r.id, '1');
+    var jt = +LS.get('jt.' + r.id);
+    if (jt) room.joinT = jt; else LS.set('jt.' + r.id, String(room.joinT));
+    S = null; pres = {}; seen = null; everUp = LS.get('up.' + r.id) === '1'; netErr = 0; invite = null;
+    meta = room.creator ? { h: my.pid, hn: my.name, bots: +(LS.get('bots.' + r.id) || 0) } : null;
+    resetUi(); shown = { intro: '', over: '' };
+    LS.prune(r.id);
+    var saved = LS.get('s.' + r.id);
+    if (saved) { try { S = JSON.parse(saved); } catch (e) { S = null; } }
+    setHash(room.code);
+    connect();
+    afterState();
+  }
+  function connect() {
+    if (net) net.close();
+    net = new Net(room.id, room.b, {
+      up: function () {
+        everUp = true; netErr = 0; LS.set('up.' + room.id, '1');
+        announce();
+        if (isHost()) { meta.hn = my.name; pubMeta(); }
+        net.pub('q', { from: my.pid });
+        seen = null; clearTimeout(syncT);
+        syncT = setTimeout(function () { if (S && net && net.up && (!seen || newer(S, seen))) net.pub('s', S, true); }, 1500);
+        render();
+      },
+      down: function () { render(); },
+      fail: function (why) {
+        netErr++;
+        // 방을 막 만든 참이고 한 번도 연결된 적이 없으면 다음 중계 서버로 옮긴다 (코드 끝자리가 바뀜)
+        if (why !== 'nolib' && !blocked && room && room.creator && !everUp && room.b < BROKERS.length - 1) {
+          room.b++; room.code = room.id + room.b; netErr = 0; setHash(room.code);
+          connect();
+        }
+        render();
+      },
+      msg: onMsg
+    });
+    net.open();
+  }
+  function leave() {
+    clearTimeout(botT); clearTimeout(healT); clearTimeout(syncT);
+    if (net) { net.close(); net = null; }
+    invite = room && !room.local ? room.code : null;
+    room = null; S = null; meta = null; pres = {}; resetUi();
+    setHash('');
+    render();
+  }
+  function isHost() { return !!room && (room.local || (meta ? meta.h === my.pid : room.creator)); }
+  function mySeat() { if (!S || !S.P) return -1; for (var i = 0; i < S.P.length; i++) if (S.P[i].id === my.pid) return i; return -1; }
+  function isOn(p) { return room.local || p.bot || !!(pres[p.id] && pres[p.id].on) || p.id === my.pid; }
+
+  function lobbyHumans() {
+    var out = [];
+    Object.keys(pres).forEach(function (pid) { if (pres[pid].on) out.push({ id: pid, name: pres[pid].n || '이름 없음', t: pres[pid].t }); });
+    if (!out.some(function (x) { return x.id === my.pid; })) out.push({ id: my.pid, name: my.name, t: room.joinT });
+    out.sort(function (a, b) { return a.t - b.t || (a.id < b.id ? -1 : 1); });
+    return out;
+  }
+  function uniqueNames(seats) {
+    var used = {};
+    seats.forEach(function (s) {
+      var base = s.name || '이름 없음', nm = base, k = 2;
+      while (used[nm]) nm = base.slice(0, 8) + k++;
+      used[nm] = 1; s.name = nm;
+    });
+    return seats;
+  }
+  function lobbySeats() {
+    var seats = lobbyHumans().slice(0, E.MAXP).map(function (x) { return { id: x.id, name: x.name, bot: false }; });
+    var bots = Math.min((meta && meta.bots) || 0, E.MAXP - seats.length);
+    for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: '봇 ' + (i + 1), bot: true });
+    return uniqueNames(seats);
+  }
+  function launch(seats) {
+    var T = E.newGame(seats, { draw: DRAW });
+    T.host = my.pid; T.drv = null; T.ep = nextEp();
+    for (var i = 0; i < T.P.length; i++) if (T.P[i].id === my.pid) T.drv = i;
+    commit(T);
+  }
+  function startGame() {
+    var seats = lobbySeats();
+    if (seats.length < E.MINP) { toast('4명부터 시작할 수 있습니다. 봇을 추가해 보세요'); return; }
+    launch(seats);
+  }
+  function rematch() {
+    if (!S || !S.P) return;
+    launch(S.P.map(function (p) { return { id: p.id, name: p.name, bot: p.bot }; }));
+  }
+  function toLobby() { commit({ phase: 'lobby', ep: nextEp() }); }
+  function solo() {
+    if (!ensureName()) return;
+    if (net) { net.close(); net = null; }
+    room = { id: 'local', code: '', local: true, creator: true };
+    S = null; meta = null; pres = {}; resetUi(); shown = { intro: '', over: '' };
+    var seats = [{ id: my.pid, name: my.name, bot: false }];
+    for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: '봇 ' + i, bot: true });
+    launch(seats);
+  }
+
+  // ───────────────────────── 봇 진행 ─────────────────────────
+  // 봇 차례가 되면 사람 기기 중 하나가 대신 계산한다. 담당이 응답 없으면 다음 사람 기기가 이어받는다.
+  function scheduleBots() {
+    clearTimeout(botT);
+    if (!S || S.phase !== 'play' || !room) return;
+    var pd = E.pending(S);
+    if (!pd || !S.P[pd.seat].bot) return;
+    var me = mySeat();
+    if (me < 0) return;
+    var humans = [];
+    S.P.forEach(function (p, i) { if (!p.bot) humans.push(i); });
+    var drv = humans.indexOf(S.drv) >= 0 ? S.drv : humans[0];
+    var order = [drv].concat(humans.filter(function (i) { return i !== drv; }));
+    var rank = order.indexOf(me);
+    if (rank < 0) rank = order.length + me;
+    var v = S.v, seat = pd.seat;
+    botT = setTimeout(function () {
+      if (!S || S.v !== v || S.phase !== 'play') return;
+      var T = clone(S), a = Bot.choose(T, seat), r = a ? E.act(T, seat, a) : { ok: false };
+      if (!r.ok) { // 봇 판단이 어긋나면 아무 합법 행동이나
+        T = clone(S); var la = E.legalActions(T, seat); a = la[la.length - 1];
+        if (!a || !E.act(T, seat, a).ok) return;
+      }
+      T.drv = S.drv; T.host = S.host;
+      commit(T);
+    }, ((pd.kind === 'play' ? 1150 : 800) + rank * 3200) * SPEED);
+  }
+
+  // ───────────────────────── 내 행동 ─────────────────────────
+  function send(a) {
+    var me = mySeat();
+    if (me < 0 || !S || S.phase !== 'play') return false;
+    var T = clone(S), r = E.act(T, me, a);
+    if (!r.ok) { toast(r.err); return false; }
+    T.drv = me; T.host = S.host;
+    ui.sel = null; ui.mode = null; ui.pick = []; if (ui.sheet && ui.sheet.name === 'pick') ui.sheet = null;
+    commit(T);
+    return true;
+  }
+  // 자리 관리(봇에게 맡기기·직접 하기·자리 넘겨받기)는 남의 행동과 같은 순간에 겹치면 밀릴 수 있다.
+  // 그래서 "의도"로 기억해 두고, 반영되지 않은 새 상태를 받으면 그 위에 다시 적용한다.
+  var intents = [];
+  function admin(apply, done) {
+    if (!S || !S.P) return;
+    intents.push({ gid: S.gid, apply: apply, done: done, tries: 0 });
+    pumpIntents();
+  }
+  function pumpIntents() {
+    intents = intents.filter(function (it) { return S && S.P && it.gid === S.gid && it.tries < 8 && !it.done(S); });
+    if (!intents.length) return;
+    var it = intents[0], T = clone(S);
+    it.tries++; it.apply(T); T.drv = S.drv; T.host = S.host;
+    commit(T);
+  }
+
+  function context() {
+    var me = mySeat(), pd = E.pending(S), ctx = { me: me, pd: pd, rng: 1 };
+    if (me >= 0) ctx.rng = E.range(S.P[me]);
+    ctx.mine = !!pd && pd.seat === me && !S.P[me].bot;
+    ctx.myPlay = ctx.mine && pd.kind === 'play';
+    if (ctx.myPlay && !ui.mode && ui.sel != null && S.P[me].hand.indexOf(ui.sel) >= 0) {
+      ctx.inf = E.playInfo(S, me, ui.sel);
+      if (ctx.inf.ok && ctx.inf.targets) ctx.targets = ctx.inf.targets;
+    }
+    return ctx;
+  }
+  function pickNeed() {
+    var me = mySeat(); if (me < 0) return 0;
+    var p = S.P[me];
+    return ui.mode === 'discard' ? Math.max(0, p.hand.length - p.hp) : ui.mode === 'sid' ? 2 : ui.mode === 'sid2' ? 2 * (1 - p.hp) : 0;
+  }
+  function fixUi() {
+    if (!S || !S.P) { ui.sel = null; ui.mode = null; ui.pick = []; return; }
+    var me = mySeat(), pd = E.pending(S), p = me >= 0 ? S.P[me] : null;
+    if (!p || p.hand.indexOf(ui.sel) < 0) ui.sel = null;
+    var mine = !!pd && pd.seat === me && p && !p.bot;
+    if (mine && pd.kind === 'sid') { if (ui.mode !== 'sid2') { ui.mode = 'sid2'; ui.pick = []; } }
+    else if (!(mine && pd.kind === 'play' && (ui.mode === 'discard' || ui.mode === 'sid'))) { ui.mode = null; ui.pick = []; }
+    if (p) ui.pick = ui.pick.filter(function (c) { return p.hand.indexOf(c) >= 0; });
+    if (ui.sheet && ui.sheet.name === 'pick' && !(mine && pd.kind === 'play' && ui.sel != null)) ui.sheet = null;
+    if (S.phase === 'play' && me >= 0 && shown.intro !== S.gid && LS.get('intro') !== S.gid) { shown.intro = S.gid; LS.set('intro', S.gid); if (!ui.sheet) ui.sheet = { name: 'intro' }; }
+    if (S.phase === 'over' && shown.over !== S.gid) { shown.over = S.gid; ui.sheet = { name: 'over' }; }
+  }
+
+  // ───────────────────────── 그리기 ─────────────────────────
+  function toast(m) {
+    var el = $('toast'); el.textContent = m; el.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2400);
+  }
+  function btn(label, act, cls, disabled) { return '<button class="btn ' + (cls || '') + '" data-act="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>'; }
+  function hpHTML(p) {
+    var s = '';
+    for (var i = 0; i < p.max; i++) s += '<i class="b' + (i < p.hp ? '' : ' off') + '"></i>';
+    return '<span class="hp" aria-label="생명 ' + p.hp + '/' + p.max + '">' + s + '</span>';
+  }
+  function chipsHTML(p) {
+    return p.tab.map(function (c) {
+      var d = K[E.kindOf(c)];
+      return d.g === 'wp' ? '<span class="chip wp"><b>' + d.rng + '</b></span>' : '<span class="chip">' + d.ico + '</span>';
+    }).join('');
+  }
+  function cardHTML(c, cls, attr) {
+    var d = E.CARDS[c], k = K[d.k], red = d.s === 'H' || d.s === 'D';
+    var ico = k.g === 'wp' ? '<span class="c-ico c-rng"><b>' + k.rng + '</b></span>' : '<span class="c-ico">' + k.ico + '</span>';
+    var len = k.n.length >= 6 ? ' n6' : k.n.length === 5 ? ' n5' : '';
+    return '<button class="card g-' + k.g + ' k-' + d.k + len + ' ' + (cls || '') + '" ' + (attr == null ? 'data-card="' + c + '"' : attr) + '>' +
+      '<span class="c-rs' + (red ? ' red' : '') + '">' + E.cardFace(c) + '</span>' + ico +
+      '<span class="c-name">' + k.n + '</span>' + (k.g === 'act' ? '' : '<span class="c-tag">' + (k.g === 'wp' ? '무기' : '장비') + '</span>') + '</button>';
+  }
+  function roleTag(p, cls) { return '<span class="' + cls + ' r-' + p.role + '">' + (p.role === 'sheriff' ? '★ ' : '') + RO[p.role].n + '</span>'; }
+  function waitText(pd) {
+    if (!pd) return '';
+    var n = S.P[pd.seat].name;
+    switch (pd.kind) {
+      case 'play': return n + '의 턴';
+      case 'bang': return n + ' — 피할지 고르는 중';
+      case 'ind': return n + ' — 인디언에 응수하는 중';
+      case 'duel': return n + ' — 결투에 응수하는 중';
+      case 'store': return n + ' — 잡화점에서 고르는 중';
+      case 'sid': return n + ' — 버틸지 고르는 중';
+      default: return n + ' — 카드를 뽑는 중';
+    }
+  }
+
+  function render() {
+    var scr = !room ? 'home' : (S && (S.phase === 'play' || S.phase === 'over')) ? 'game' : 'lobby';
+    ['home', 'lobby', 'game'].forEach(function (id) { $(id).classList.toggle('on', id === scr); });
+    if (scr === 'home') { if (curScr !== 'home') renderHome(); }
+    else { if (curScr === 'home') $('home').innerHTML = ''; if (scr === 'lobby') renderLobby(); else renderGame(); }
+    curScr = scr;
+    renderSheet();
+  }
+
+  function renderHome() {
+    var inClaude = blocked || !!window.claude; // Claude 앱 안의 미리보기: 바깥 서버 연결이 막혀 있다
+    $('home').innerHTML =
+      '<div class="hero"><div class="fan" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div><h1>뱅!</h1>' +
+      '<p>턴마다 <b>3장</b>을 뽑는 하우스 룰.<br>친구 4~7명이 링크 하나로 같이 합니다.</p></div>' +
+      '<label class="field">내 이름<input id="nm" maxlength="10" autocomplete="off" placeholder="친구들에게 보일 이름" value="' + esc(my.name) + '"></label>' +
+      (inClaude ? '<p class="note warn">지금 보시는 화면은 미리보기라서 봇과 혼자 연습만 됩니다. 친구와 하는 온라인 방은 이 파일을 공개 웹 주소에 올린 뒤에 열 수 있어요.</p>' : '') +
+      (invite ? '<div class="invite"><span>초대받은 방</span><b>' + esc(invite) + '</b>' + btn('이 방에 들어가기', 'joinInv', 'pri') + '</div>' : '') +
+      btn('새 방 만들기', 'create', invite || inClaude ? '' : 'pri') +
+      '<div class="row"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="초대 코드 7자리">' + btn('참가', 'joinCode') + '</div>' +
+      '<div class="or">또는</div>' +
+      '<div class="row"><div class="seg">' + [4, 5, 6, 7].map(function (n) { return '<button data-solo="' + n + '" class="' + (n === soloN ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<button class="btn' + (inClaude ? ' pri' : '') + '" style="flex:1" data-act="solo">봇과 혼자 연습 (' + soloN + '인)</button></div>' +
+      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><span>팬이 만든 비공식 구현</span></div>';
+  }
+
+  function netLine() {
+    if (room.local) return '';
+    if (net && net.up) return '<p class="net"><span class="dot on"></span>연결됨</p>';
+    if (blocked || typeof Paho === 'undefined')
+      return '<p class="note warn">이 화면에서는 바깥 서버 연결이 막혀 있어 온라인 대전을 할 수 없습니다. 게임 파일을 공개 웹 주소에 올려서 열면 됩니다. 봇과 혼자 연습은 여기서도 됩니다.</p>';
+    if (netErr >= 3)
+      return '<p class="note warn">중계 서버에 연결되지 않습니다. 네트워크 상태를 확인해 주세요. 자동으로 다시 시도하고 있습니다.</p>';
+    return '<p class="net"><span class="dot"></span>중계 서버에 연결하는 중…</p>';
+  }
+  function renderLobby() {
+    var host = isHost(), ppl = lobbyHumans(), bots = (meta && meta.bots) || 0, rows = '';
+    var humans = Math.min(ppl.length, E.MAXP);
+    bots = Math.min(bots, E.MAXP - humans);
+    var total = humans + bots;
+    ppl.forEach(function (x, i) {
+      rows += '<li><span class="dot on"></span><span class="nm">' + esc(x.name) + '</span>' + (x.id === my.pid ? '<span class="tag">나</span>' : '') +
+        (meta && x.id === meta.h ? '<span class="tag host">방장</span>' : '') + (i >= E.MAXP ? '<span class="tag">관전</span>' : '') + '</li>';
+    });
+    for (var i = 0; i < bots; i++) rows += '<li><span class="nm">봇 ' + (i + 1) + '</span><span class="tag">봇</span></li>';
+    for (var j = total; j < E.MINP; j++) rows += '<li class="empty">빈자리</li>';
+    var ctl;
+    if (host) {
+      ctl = '<div class="row"><span class="note">봇</span><div class="seg"><button data-act="botm"' + (bots <= 0 ? ' disabled' : '') + '>−</button><button disabled>' + bots + '</button><button data-act="botp"' + (total >= E.MAXP ? ' disabled' : '') + '>＋</button></div>' +
+        '<button class="btn pri" style="flex:1" data-act="start"' + (total < E.MINP || !(net && net.up) ? ' disabled' : '') + '>게임 시작 (' + total + '명)</button></div>' +
+        '<p class="note">4~7명이 필요합니다. 모자라면 봇으로 채울 수 있어요. 지금 접속해 있는 사람만 게임에 들어갑니다.</p>';
+    } else {
+      ctl = '<p class="note">' + (meta ? '방장 ' + esc(meta.hn || '') + ' 님이 시작하면 게임이 열립니다.' : '방장이 접속하면 방이 열립니다. 잠시 기다려 주세요.') + '</p>';
+    }
+    var opening = room.creator && !everUp; // 연결 전에는 코드가 바뀔 수 있으므로 아직 보여 주지 않는다
+    $('lobby').innerHTML =
+      '<div class="lob-h"><small>방 코드</small><span class="code">' + (opening ? '······' : esc(room.code)) + '</span></div>' +
+      btn(!opening ? '초대 링크 보내기' : (blocked || typeof Paho === 'undefined') ? '여기서는 온라인 대전 불가' : '방을 여는 중…', 'share', 'pri', opening) + netLine() +
+      '<ul class="plist">' + rows + '</ul>' + ctl +
+      '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="leave">방 나가기</button></div>';
+  }
+
+  function tilePos(m) { // 원탁 배치: 왼쪽 열은 아래→위, (홀수면 맨 위 가운데 1칸), 오른쪽 열은 위→아래
+    var half = Math.floor(m / 2), odd = m % 2, rows = half + odd, out = [];
+    for (var k = 0; k < m; k++) {
+      if (k < half) out.push({ r: rows - k, c: '1' });
+      else if (odd && k === half) out.push({ r: 1, c: '1 / span 2', wide: 1 });
+      else out.push({ r: (odd ? 2 : 1) + (k - half - odd), c: '2' });
+    }
+    return out;
+  }
+  function tileHTML(i, pos, ctx) {
+    var p = S.P[i], cls = ['tile'];
+    if (pos.wide) cls.push('wide');
+    if (!p.alive) cls.push('dead');
+    if (S.phase === 'play' && S.turn === i) cls.push('turn');
+    if (ctx.pd && ctx.pd.seat === i) cls.push('pend');
+    if (ctx.targets && ctx.targets.indexOf(i) >= 0) cls.push('can');
+    var dist = '';
+    if (ctx.me >= 0 && S.P[ctx.me].alive && p.alive && S.phase === 'play') {
+      var d = E.dist(S, ctx.me, i);
+      dist = '<span class="t-dist' + (d <= ctx.rng ? ' in' : '') + '">거리 ' + d + '</span>';
+    }
+    return '<div role="button" tabindex="0" class="' + cls.join(' ') + '" data-seat="' + i + '" style="grid-row:' + pos.r + ';grid-column:' + pos.c + '">' +
+      '<span class="t-top"><span class="t-name">' + esc(p.name) + '</span>' +
+      (p.bot ? '<span class="t-bot">봇</span>' : (isOn(p) ? '' : '<span class="t-off">끊김</span>')) + '<span class="sp"></span>' +
+      (p.shown ? roleTag(p, 't-role') : '<span class="t-role">?</span>') + '</span>' +
+      '<span class="t-ch">' + CH[p.ch].n + '</span>' +
+      '<span class="t-row">' + hpHTML(p) + '<span class="t-cards"><i class="mini-back"></i>' + p.hand.length + '</span>' + dist + '</span>' +
+      (p.tab.length ? '<span class="t-eq">' + chipsHTML(p) + '</span>' : '') + '</div>';
+  }
+  function midHTML(ctx) {
+    var me = ctx.me, p = me >= 0 ? S.P[me] : null, c = ui.sel;
+    if (c != null && p && p.hand.indexOf(c) >= 0 && !ui.mode) {
+      var d = E.CARDS[c], k = K[d.k], a = '';
+      if (ctx.myPlay) {
+        if (!ctx.inf.ok) a = '<span class="why">' + esc(ctx.inf.why) + '</span>';
+        else if (ctx.inf.targets) a = '<span class="go">↑ 대상을 누르세요</span>';
+        else a = btn(k.g === 'act' ? '사용' : '장착', 'use', 'pri sm');
+      }
+      return '<div class="detail"><div class="d-h"><b>' + k.n + '</b><span>' + E.cardFace(c) + '</span></div><p>' + k.d + '</p></div>' +
+        '<div class="d-a">' + a + btn('닫기', 'unsel', 'sm ghost') + '</div>';
+    }
+    var st = null;
+    S.st.forEach(function (f) { if (f.t === 'store') st = f; });
+    if (st && !(ctx.mine && ctx.pd.kind === 'store'))
+      return '<div class="detail"><div class="d-h"><b>잡화점</b></div><div class="storeRow">' + st.cards.map(function (x) { return cardHTML(x, 'mini', 'disabled'); }).join('') + '</div></div>';
+    var topc = S.disc.length ? cardHTML(S.disc[S.disc.length - 1], 'mini', 'disabled') : '<span class="card mini empty"></span>';
+    var lines = S.log.slice(-3).map(function (l) { return '<span class="l k-' + l.k + (l.i > lastLn ? ' fresh' : '') + '">' + esc(l.m) + '</span>'; }).join('');
+    return '<div class="piles"><span class="deck" aria-label="덱 ' + S.deck.length + '장">' + S.deck.length + '</span>' + topc + '</div>' +
+      '<div role="button" tabindex="0" class="logbox" data-act="log" aria-label="기록 전체 보기">' + lines + '</div>';
+  }
+  function meHTML(ctx) {
+    if (ctx.me < 0) return '';
+    var p = S.P[ctx.me];
+    return '<button class="me-id" data-act="meinfo">' + roleTag(p, 'me-role') + '<span class="me-ch">' + CH[p.ch].n + '</span></button>' + hpHTML(p) +
+      '<span class="me-eq">' + chipsHTML(p) + '<span class="chip rng">손패 ' + p.hand.length + '</span><span class="chip rng">사거리 ' + E.range(p) + '</span></span>';
+  }
+  function promptHTML(ctx) {
+    var pd = ctx.pd, me = ctx.me, p = me >= 0 ? S.P[me] : null, t = '', b = '', x = '', cls = '', need, n;
+    if (S.phase === 'over') { t = '<b>게임이 끝났습니다</b>'; b = btn('결과 보기', 'over', 'pri sm'); }
+    else if (!p) { t = '<b>관전 중</b><small>' + esc(waitText(pd)) + '</small>'; }
+    else if (p.bot) { t = '<b>봇이 대신 플레이 중</b><small>' + esc(waitText(pd)) + '</small>'; b = btn('직접 하기', 'unbot', 'pri sm'); }
+    else if (pd.seat !== me) { t = '<b>' + esc(waitText(pd)) + '</b>' + (p.alive ? '' : '<small>탈락했습니다 — 관전 중</small>'); }
+    else {
+      cls = 'mine';
+      switch (pd.kind) {
+        case 'play':
+          if (ui.mode === 'discard') {
+            need = pickNeed();
+            t = '<b>버릴 카드 ' + need + '장을 고르세요</b><small>' + ui.pick.length + '/' + need + '장 선택 — 손패는 현재 생명(' + p.hp + ')까지</small>';
+            b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 턴 종료', 'endok', 'pri sm', ui.pick.length !== need);
+          } else if (ui.mode === 'sid') {
+            t = '<b>버릴 카드 2장을 고르세요</b><small>' + ui.pick.length + '/2장 선택 — 생명 +1</small>';
+            b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 회복', 'sidok', 'pri sm', ui.pick.length !== 2);
+          } else {
+            var ex = Math.max(0, p.hand.length - p.hp);
+            var free = p.ch === 'willy' || E.tabCard(p, 'volcanic') >= 0;
+            t = '<b>내 턴입니다</b><small>뱅! ' + (free ? '제한 없음' : S.bangs + '/1') + ' · 사거리 ' + ctx.rng + '</small>';
+            b = (p.ch === 'sid' && p.hp < p.max && p.hand.length >= 2 ? btn('능력', 'sid', 'sm') : '') + btn(ex ? '턴 종료 (' + ex + '장 버림)' : '턴 종료', 'end', 'pri sm');
+          }
+          break;
+        case 'bang':
+          cls = 'alert'; need = pd.f.need;
+          t = '<b>' + esc(S.P[pd.f.a].name) + '의 ' + (pd.f.by === 'gatling' ? '「기관총」' : '「뱅!」') + '</b><small>' + (need > 1 ? '「빗나감!」 ' + need + '장이 있어야 피합니다' : '「빗나감!」으로 피할 수 있습니다') + '</small>';
+          b = btn('맞기 (−1)', 'hit', 'sm red') + btn('피하기', 'miss', 'pri sm');
+          break;
+        case 'ind':
+          cls = 'alert';
+          t = '<b>' + esc(S.P[pd.f.a].name) + '의 「인디언!」</b><small>「뱅!」 1장을 버리면 막습니다</small>';
+          b = btn('맞기 (−1)', 'hit', 'sm red') + btn('뱅! 버리기', 'give', 'pri sm');
+          break;
+        case 'duel':
+          cls = 'alert';
+          t = '<b>' + esc(S.P[pd.f.cur === pd.f.a ? pd.f.b : pd.f.a].name) + ' 님과 결투 중</b><small>「뱅!」을 못 내는 쪽이 생명 −1</small>';
+          b = btn('포기 (−1)', 'hit', 'sm red') + btn('뱅!으로 받아치기', 'give', 'pri sm');
+          break;
+        case 'store':
+          t = '<b>잡화점 — 가져갈 1장을 고르세요</b>';
+          x = pd.f.cards.map(function (c) { return cardHTML(c, 'mid-s', 'data-take="' + c + '"'); }).join('');
+          break;
+        case 'kit':
+          t = '<b>덱으로 되돌릴 1장을 고르세요</b><small>나머지 ' + (pd.f.cards.length - 1) + '장이 손으로 옵니다</small>';
+          x = pd.f.cards.map(function (c) { return cardHTML(c, 'mid-s', 'data-back="' + c + '"'); }).join('');
+          break;
+        case 'pedro':
+          n = S.disc[S.disc.length - 1];
+          t = '<b>첫 장을 어디서 뽑을까요?</b><small>버린 더미 맨 위는 ' + K[E.kindOf(n)].n + ' (' + E.cardFace(n) + ')</small>';
+          b = btn('덱에서 ' + DRAW + '장', 'pedro0', 'sm') + btn('버린 더미 1장 + 덱 ' + (DRAW - 1) + '장', 'pedro1', 'pri sm');
+          break;
+        case 'jesse':
+          t = '<b>첫 장을 누구 손에서 가져올까요?</b><small>가져오면 나머지 ' + (DRAW - 1) + '장은 덱에서 뽑습니다</small>';
+          x = '<button class="btn sm pri" data-jesse="-1">덱에서 ' + DRAW + '장</button>' + S.P.map(function (q, i) {
+            return i !== me && q.alive && q.hand.length ? '<button class="btn sm" data-jesse="' + i + '">' + esc(q.name) + ' (' + q.hand.length + '장)</button>' : '';
+          }).join('');
+          break;
+        case 'sid':
+          cls = 'alert'; need = pickNeed();
+          t = '<b>쓰러졌습니다! 카드 ' + need + '장을 버리면 버팁니다</b><small>' + ui.pick.length + '/' + need + '장 선택</small>';
+          b = btn('포기', 'die', 'sm red') + btn('버리고 버티기', 'sid2ok', 'pri sm', ui.pick.length !== need);
+          break;
+      }
+    }
+    return { cls: cls, html: '<div class="p-t">' + t + '</div>' + (b ? '<div class="p-b">' + b + '</div>' : '') + (x ? '<div class="p-x">' + x + '</div>' : '') };
+  }
+  var ORDER = ['bang', 'missed', 'beer', 'saloon', 'gatling', 'indians', 'duel', 'panic', 'catbalou', 'stagecoach', 'wellsfargo', 'store', 'jail', 'dynamite',
+    'barrel', 'mustang', 'scope', 'volcanic', 'schofield', 'remington', 'carabine', 'winchester'];
+  function handHTML(ctx) {
+    if (ctx.me < 0) return '<p class="spect">관전 중입니다. 다른 사람의 손패는 보이지 않습니다.</p>';
+    var p = S.P[ctx.me];
+    if (!p.alive && S.phase === 'play') return '<p class="spect">탈락했습니다. 끝까지 지켜볼 수 있습니다.</p>';
+    if (!p.hand.length) return '<p class="spect">손패가 없습니다</p>';
+    var cs = p.hand.slice().sort(function (a, b) { return ORDER.indexOf(E.kindOf(a)) - ORDER.indexOf(E.kindOf(b)) || a - b; });
+    var glow = [];
+    if (ctx.mine && ctx.pd.kind === 'bang') glow = E.respCards(p, 'missed');
+    if (ctx.mine && (ctx.pd.kind === 'ind' || ctx.pd.kind === 'duel')) glow = E.respCards(p, 'bang');
+    var old = prevHand[S.gid];
+    return cs.map(function (c) {
+      var cls = [];
+      if (ui.sel === c && !ui.mode) cls.push('sel');
+      if (ui.pick.indexOf(c) >= 0) cls.push('picked');
+      if (ctx.myPlay && !ui.mode && !E.playInfo(S, ctx.me, c).ok) cls.push('dim');
+      if (glow.indexOf(c) >= 0) cls.push('glow');
+      if (old && old.indexOf(c) < 0) cls.push('new');
+      return cardHTML(c, cls.join(' '));
+    }).join('');
+  }
+
+  function renderGame() {
+    var ctx = context(), me = ctx.me, n = S.P.length, order = [], k;
+    if (me >= 0) for (k = 1; k < n; k++) order.push((me + k) % n);
+    else for (k = 0; k < n; k++) order.push(k);
+    var pos = tilePos(order.length);
+    $('bar').innerHTML = (room.local ? '<span class="room">연습</span>' : '<button class="room" data-act="share">' + esc(room.code) + '</button><span class="dot ' + (net && net.up ? 'on' : '') + '"></span>') +
+      '<span>' + S.tn + '번째 턴</span><span class="sp"></span><button class="ib" data-act="log">기록</button><button class="ib" data-act="help">규칙</button><button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
+    $('opps').className = 'opps' + (order.length <= 4 ? ' roomy' : '');
+    $('opps').innerHTML = order.map(function (i, j) { return tileHTML(i, pos[j], ctx); }).join('');
+    $('mid').innerHTML = midHTML(ctx);
+    $('me').innerHTML = meHTML(ctx);
+    var pr = promptHTML(ctx);
+    $('prompt').className = 'prompt ' + pr.cls;
+    $('prompt').innerHTML = pr.html;
+    var hand = $('hand'), sl = hand.scrollLeft;
+    hand.innerHTML = handHTML(ctx);
+    hand.scrollLeft = sl;
+
+    // 생명 변화 효과
+    var hp0 = prevHp[S.gid];
+    S.P.forEach(function (p, i) {
+      if (!hp0 || hp0[i] === p.hp) return;
+      var el = i === me ? $('me') : document.querySelector('.tile[data-seat="' + i + '"]');
+      if (el) { el.classList.add(p.hp < hp0[i] ? 'hit' : 'heal'); setTimeout(function () { el.classList.remove('hit', 'heal'); }, 700); }
+    });
+    if (hp0 && me >= 0) { // 처음 그릴 때(재접속 직후)는 지난 기록을 다시 알리지 않는다
+      var mineLog = null;
+      S.log.forEach(function (l) {
+        if (l.i <= lastLn) return;
+        if (l.t === me && l.s !== me) mineLog = l;
+        else if (l.s === me && (l.k === 'hit' || l.k === 'death' || l.k === 'info' || (l.k === 'steal' && l.t == null))) mineLog = l;
+      });
+      if (mineLog && !ctx.mine) toast(mineLog.m);
+    }
+    prevHp = {}; prevHp[S.gid] = S.P.map(function (p) { return p.hp; });
+    prevHand = {}; if (me >= 0) prevHand[S.gid] = S.P[me].hand.slice();
+    lastLn = S.ln;
+    // 내 차례 알림
+    var key = ctx.mine ? S.gid + ':' + S.tn + ':' + ctx.pd.kind + ':' + S.st.length : '';
+    if (key && key !== lastPend) {
+      $('prompt').classList.add('ping');
+      if (touched) { try { if (navigator.vibrate) navigator.vibrate(ctx.pd.kind === 'play' ? 40 : [40, 60, 40]); } catch (e) {} }
+    }
+    lastPend = key;
+    document.title = (ctx.mine ? '● 내 차례 — ' : '') + TITLE;
+  }
+
+  // ───────────────────────── 시트 ─────────────────────────
+  function openSheet(name, data) { ui.sheet = { name: name, d: data || {} }; renderSheet(true); }
+  function closeSheet() { ui.sheet = null; renderSheet(true); }
+  var sheetKey = '';
+  function renderSheet(force) {
+    var sc = $('scrim'), sh = ui.sheet;
+    if (!sh) { sc.classList.remove('on'); sheetKey = ''; return; }
+    var key = sh.name + ':' + (S ? S.gid + ':' + (sh.name === 'log' || sh.name === 'player' || sh.name === 'pick' ? S.v : '') : '');
+    if (!force && key === sheetKey && sc.classList.contains('on')) return;
+    sheetKey = key;
+    var close = '<button class="x" data-act="close">닫기</button>', html = '';
+    switch (sh.name) {
+      case 'help': html = close + helpHTML(); break;
+      case 'log':
+        html = close + '<h2>기록</h2><div class="loglist">' + (S.log || []).map(function (l) { return '<span class="k-' + l.k + '">' + esc(l.m) + '</span>'; }).join('') + '</div>';
+        break;
+      case 'intro': html = introHTML(); break;
+      case 'over': html = overHTML(); break;
+      case 'player': html = close + playerHTML(sh.d.i); break;
+      case 'pick': html = close + pickHTML(sh.d.t); break;
+      case 'menu':
+        html = close + '<h2>메뉴</h2>' + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
+          (S && S.P && (room.local || isHost()) ? btn('이 판을 접고 새 판 시작', 'rematch') : '') +
+          (!room.local && isHost() ? btn('대기실로 돌아가기 (인원 바꾸기)', 'tolobby') : '') + btn(room.local ? '연습 끝내기' : '방 나가기', 'leave', 'red');
+        break;
+      case 'share':
+        html = close + '<h2>초대 링크</h2><p>이 주소를 친구에게 보내세요. 방 코드는 <b>' + esc(room.code) + '</b> 입니다.</p>' +
+          '<div class="share"><input id="shareUrl" readonly value="' + esc(sh.d.url) + '">' + btn('복사', 'copy', 'pri sm') + '</div>';
+        break;
+    }
+    $('sheet').innerHTML = html;
+    sc.classList.add('on');
+    if (force) $('sheet').scrollTop = sh.name === 'log' ? 1e6 : 0;
+  }
+  function introHTML() {
+    var p = S.P[mySeat()];
+    if (!p) return '';
+    var sh = S.P.filter(function (q) { return q.role === 'sheriff'; })[0];
+    return '<h2>이번 판의 나</h2><div class="bigrole">' + roleTag(p, 'me-role') + '<b>' + CH[p.ch].n + '</b>' + hpHTML(p) + '</div>' +
+      '<dl class="kv"><dt>목표</dt><dd>' + RO[p.role].goal + '</dd><dt>능력</dt><dd>' + CH[p.ch].d + '</dd>' +
+      '<dt>보안관</dt><dd>' + esc(sh.name) + (p.role === 'sheriff' ? ' (나) — 첫 턴입니다' : '') + '</dd></dl>' +
+      '<p>' + (p.role === 'sheriff' ? '보안관은 모두에게 공개됩니다.' : '내 역할은 다른 사람에게 보이지 않습니다.') + ' 턴이 시작되면 카드 ' + DRAW + '장이 자동으로 들어옵니다. 손패의 카드를 누르면 설명이 나오고, 쏠 상대는 위쪽 타일을 눌러 고릅니다.</p>' +
+      btn('시작', 'close', 'pri');
+  }
+  function overHTML() {
+    var w = S.win, title = w.side === 'law' ? '보안관 편 승리' : w.side === 'outlaw' ? '무법자 승리' : '배신자 단독 승리';
+    var me = mySeat(), iWon = me >= 0 && w.seats.indexOf(me) >= 0;
+    var rows = S.P.map(function (p, i) {
+      return '<div class="' + (w.seats.indexOf(i) >= 0 ? 'w' : '') + '">' + roleTag(p, 't-role') + '<span class="nm">' + esc(p.name) + (i === me ? ' (나)' : '') + '</span><small>' + CH[p.ch].n + (p.alive ? '' : ' · 탈락') + '</small></div>';
+    }).join('');
+    return '<h2>' + title + '</h2>' + (me >= 0 ? '<p>' + (iWon ? '이겼습니다!' : '졌습니다. 다음 판에서 갚아 주세요.') + '</p>' : '') + '<div class="res">' + rows + '</div>' +
+      (room.local || me >= 0 ? btn('같은 인원으로 다시 하기', 'rematch', 'pri') : '') +
+      (!room.local && isHost() ? btn('대기실로 돌아가기 (인원 바꾸기)', 'tolobby') : '') + btn('판 살펴보기', 'close', 'ghost');
+  }
+  function playerHTML(i) {
+    var p = S.P[i], me = mySeat(), h = '';
+    if (!p) return '';
+    h += '<h2>' + esc(p.name) + (i === me ? ' (나)' : '') + '</h2><div class="bigrole">' + (p.shown || i === me ? roleTag(p, 'me-role') : '<span class="me-role">역할 비공개</span>') + '<b>' + CH[p.ch].n + '</b>' + hpHTML(p) + '</div>';
+    h += '<dl class="kv"><dt>능력</dt><dd>' + CH[p.ch].d + '</dd>';
+    if (i === me || p.shown) h += '<dt>목표</dt><dd>' + RO[p.role].goal + '</dd>';
+    h += '<dt>손패</dt><dd>' + p.hand.length + '장</dd>';
+    if (me >= 0 && i !== me && p.alive && S.P[me].alive && S.phase === 'play')
+      h += '<dt>거리</dt><dd>내가 볼 때 ' + E.dist(S, me, i) + ' · 저쪽이 나를 볼 때 ' + E.dist(S, i, me) + ' (내 사거리 ' + E.range(S.P[me]) + ', 상대 사거리 ' + E.range(p) + ')</dd>';
+    h += '</dl>';
+    if (p.tab.length) h += '<h3>앞에 놓인 카드</h3><div class="defs">' + p.tab.map(function (c) { var k = K[E.kindOf(c)]; return '<div><b>' + k.n + '</b> — ' + k.d + '</div>'; }).join('') + '</div>';
+    if (!room.local && S.phase === 'play' && i !== me) {
+      var human = !/^bot\d+$/.test(p.id);
+      if (human && !p.bot && me >= 0 && (S.host === my.pid || !isOn(p))) h += '<h3>자리 비움 처리</h3>' + btn('이 자리를 봇에게 맡기기', 'tobot:' + i);
+      if (human && me < 0 && !isOn(p)) h += '<h3>다른 기기·브라우저로 다시 들어온 경우</h3><p>본인 자리일 때만 누르세요.</p>' + btn('이 자리로 들어가기', 'claim:' + i);
+    }
+    return h;
+  }
+  function pickHTML(t) {
+    var q = S.P[t], steal = E.kindOf(ui.sel) === 'panic';
+    return '<h2>' + esc(q.name) + '에게서 ' + (steal ? '빼앗을' : '버리게 할') + ' 카드</h2><div class="pickRow">' +
+      (q.hand.length ? '<button class="btn" data-x="h">손패에서 무작위 1장 (' + q.hand.length + '장 중)</button>' : '') +
+      q.tab.map(function (c) { return cardHTML(c, '', 'data-x="' + c + '"'); }).join('') + '</div>';
+  }
+  function helpHTML() {
+    var cards = Object.keys(K).map(function (k) { return '<div><b>' + (K[k].ico ? K[k].ico + ' ' : '') + K[k].n + '</b> — ' + K[k].d + '</div>'; }).join('');
+    var chars = Object.keys(CH).map(function (k) { return '<div><b>' + CH[k].n + '</b> (생명 ' + CH[k].hp + ') — ' + CH[k].d + '</div>'; }).join('');
+    return '<h2>규칙 한눈에</h2>' +
+      '<h3>목표 — 역할마다 다릅니다</h3><ul>' +
+      '<li><b>보안관</b> (공개, 생명 +1, 첫 턴): 무법자와 배신자를 모두 쓰러뜨리면 승리.</li>' +
+      '<li><b>부관</b>: 보안관 편. 보안관이 이기면 함께 승리.</li>' +
+      '<li><b>무법자</b>: 보안관을 쓰러뜨리면 승리.</li>' +
+      '<li><b>배신자</b>: 다른 사람이 모두 쓰러진 뒤 보안관과 1:1로 이겨야 승리.</li></ul>' +
+      '<p>보안관만 공개하고 나머지는 숨긴 채 시작합니다. 탈락하면 역할이 공개됩니다. 4명 = 보안관·배신자·무법자 2 / 5명 = 여기에 부관 1 / 6명 = 무법자 3·부관 1 / 7명 = 무법자 3·부관 2.</p>' +
+      '<h3>내 턴</h3><ol>' +
+      '<li><b>뽑기</b> — 덱에서 <b>' + DRAW + '장</b>. (원래 규칙은 2장이고, 이 방은 3장 하우스 룰입니다)</li>' +
+      '<li><b>사용</b> — 카드를 원하는 만큼 씁니다. 「뱅!」만 한 턴에 1장.</li>' +
+      '<li><b>정리</b> — 손패가 현재 생명보다 많으면 넘는 만큼 버립니다.</li></ol>' +
+      '<h3>거리와 사거리</h3><p>거리는 살아 있는 사람 기준의 자리 간격입니다(양옆이 1). 「뱅!」은 무기 사거리 안의 상대만 쏠 수 있고, 무기가 없으면 사거리 1입니다. 야생마는 나를 1만큼 멀게, 조준경은 남을 1만큼 가깝게 만듭니다. 화면의 상대 타일은 원탁 순서로, 왼쪽 아래가 내 다음 차례이고 시계 방향으로 돕니다.</p>' +
+      '<h3>자동으로 처리되는 것</h3><ul>' +
+      '<li>낼 수 있는 카드가 없으면 묻지 않고 바로 맞습니다.</li>' +
+      '<li>술통·감옥·다이너마이트의 판정(덱 맨 위 뒤집기)은 자동입니다.</li>' +
+      '<li>마지막 생명을 잃는 순간 손에 「맥주」가 있으면 자동으로 마십니다.</li></ul>' +
+      '<h3>탈락과 보상</h3><ul><li>무법자를 쓰러뜨린 사람은 카드 3장을 받습니다.</li><li>보안관이 부관을 쓰러뜨리면 보안관의 카드를 전부 버립니다.</li><li>탈락자의 카드는 버린 더미로 갑니다.</li></ul>' +
+      '<h3>3장 규칙에 맞춰 바뀐 캐릭터</h3><ul><li>킷 칼슨: 4장을 보고 3장을 가져갑니다.</li><li>제시 존스·페드로 라미레즈: 첫 장만 다른 곳에서, 나머지 2장은 덱에서.</li><li>블랙 잭: 두 번째 카드가 ♥·♦면 네 번째 장을 뽑습니다.</li></ul>' +
+      '<h3>카드 22종</h3><div class="defs">' + cards + '</div>' +
+      '<h3>캐릭터 16명</h3><div class="defs">' + chars + '</div>';
+  }
+
+  // ───────────────────────── 입력 ─────────────────────────
+  function share() {
+    var url = location.href.split('#')[0].split('?')[0] + '#' + room.code;
+    var fallback = function () {
+      var done = function () { toast('초대 링크를 복사했습니다'); };
+      var sheet = function () { openSheet('share', { url: url }); };
+      try { navigator.clipboard.writeText(url).then(done, sheet); } catch (e) { sheet(); }
+    };
+    if (navigator.share) {
+      try { navigator.share({ title: TITLE, text: '뱅! 같이 하자 (방 코드 ' + room.code + ')', url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') fallback(); }); return; } catch (e) {}
+    }
+    fallback();
+  }
+  function onAct(act) {
+    var me = mySeat(), p = me >= 0 && S && S.P ? S.P[me] : null, arg = '';
+    if (act.indexOf(':') > 0) { arg = act.split(':')[1]; act = act.split(':')[0]; }
+    switch (act) {
+      case 'create': if (ensureName()) enter({ id: rid(6), b: 0 }, true); break;
+      case 'joinInv': case 'joinCode':
+        var r = parseCode(act === 'joinInv' ? invite : $('code').value);
+        if (!r) { toast('초대 코드는 영문·숫자 7자리입니다'); break; }
+        if (ensureName()) enter(r, false);
+        break;
+      case 'solo': solo(); break;
+      case 'help': openSheet('help'); break;
+      case 'log': openSheet('log'); break;
+      case 'menu': openSheet('menu'); break;
+      case 'over': openSheet('over'); break;
+      case 'meinfo': openSheet('player', { i: me }); break;
+      case 'close': closeSheet(); break;
+      case 'share': share(); break;
+      case 'copy':
+        var inp = $('shareUrl');
+        try { navigator.clipboard.writeText(inp.value).then(function () { toast('복사했습니다'); }, function () { inp.select(); toast('주소를 길게 눌러 복사하세요'); }); } catch (e) { inp.select(); toast('주소를 길게 눌러 복사하세요'); }
+        break;
+      case 'leave': ui.sheet = null; leave(); break;
+      case 'botm': case 'botp':
+        if (!isHost() || !meta) break;
+        meta.bots = Math.max(0, Math.min(E.MAXP - 1, (meta.bots || 0) + (act === 'botp' ? 1 : -1)));
+        LS.set('bots.' + room.id, String(meta.bots)); pubMeta(); render();
+        break;
+      case 'start': if (isHost()) startGame(); break;
+      case 'rematch': ui.sheet = null; rematch(); break;
+      case 'tolobby': ui.sheet = null; toLobby(); break;
+      case 'unbot': if (me >= 0) admin(function (T) { T.P[me].bot = false; }, function (X) { return !X.P[me] || X.P[me].id !== my.pid || !X.P[me].bot; }); break;
+      case 'tobot': ui.sheet = null; arg = +arg; admin(function (T) { T.P[arg].bot = true; }, function (X) { return X.P[arg].bot; }); break;
+      case 'claim': ui.sheet = null; arg = +arg; admin(function (T) { T.P[arg].id = my.pid; T.P[arg].bot = false; }, function (X) { return X.P[arg].id === my.pid && !X.P[arg].bot; }); break;
+      case 'unsel': ui.sel = null; renderGame(); break;
+      case 'use': send({ a: 'play', c: ui.sel }); break;
+      case 'end':
+        if (!p) break;
+        if (p.hand.length > p.hp) { ui.mode = 'discard'; ui.pick = []; ui.sel = null; renderGame(); }
+        else send({ a: 'end', d: [] });
+        break;
+      case 'endok': send({ a: 'end', d: ui.pick.slice() }); break;
+      case 'sid': ui.mode = 'sid'; ui.pick = []; ui.sel = null; renderGame(); break;
+      case 'sidok': case 'sid2ok': send({ a: 'sid', c: ui.pick.slice() }); break;
+      case 'cancel': ui.mode = null; ui.pick = []; renderGame(); break;
+      case 'hit': case 'miss': case 'give': case 'die': send({ a: act }); break;
+      case 'pedro0': send({ a: 'pick', disc: false }); break;
+      case 'pedro1': send({ a: 'pick', disc: true }); break;
+    }
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    touched = true; keepAwake();
+    if (t.id === 'scrim') { if (ui.sheet && ui.sheet.name !== 'intro') closeSheet(); return; }
+    t = t.closest && t.closest('[data-act],[data-card],[data-seat],[data-solo],[data-take],[data-back],[data-jesse],[data-x]');
+    if (!t || t.disabled) return;
+    var d = t.dataset;
+    if (d.act) return onAct(d.act);
+    if (d.solo) { soloN = +d.solo; var nm = $('nm'); if (nm) my.name = nm.value.trim().slice(0, 10); renderHome(); return; }
+    if (!S || !S.P) return;
+    if (d.take) return send({ a: 'take', c: +d.take });
+    if (d.back) return send({ a: 'pick', back: +d.back });
+    if (d.jesse) return send({ a: 'pick', from: +d.jesse });
+    if (d.x) return send({ a: 'play', c: ui.sel, t: ui.sheet.d.t, x: d.x === 'h' ? 'h' : +d.x });
+    if (d.card) {
+      var c = +d.card, me = mySeat();
+      if (me < 0 || S.P[me].hand.indexOf(c) < 0) return;
+      if (ui.mode) {
+        var need = pickNeed(), i = ui.pick.indexOf(c);
+        if (i >= 0) ui.pick.splice(i, 1); else { if (ui.pick.length >= need) ui.pick.shift(); ui.pick.push(c); }
+      } else ui.sel = ui.sel === c ? null : c;
+      renderGame();
+      return;
+    }
+    if (d.seat) {
+      var s = +d.seat, ctx = context();
+      if (ctx.targets && ctx.targets.indexOf(s) >= 0) {
+        if (ctx.inf.pick) openSheet('pick', { t: s }); else send({ a: 'play', c: ui.sel, t: s });
+      } else openSheet('player', { i: s });
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'code') onAct('joinCode');
+    if (ev.key === 'Escape' && ui.sheet && ui.sheet.name !== 'intro') closeSheet();
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.getAttribute && ev.target.getAttribute('role') === 'button') { ev.preventDefault(); ev.target.click(); }
+  });
+  var wake = null;
+  function keepAwake() {
+    if (wake || !room || !S || S.phase !== 'play' || document.hidden) return;
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; w.addEventListener('release', function () { wake = null; }); }, function () {}); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) keepAwake();
+    if (document.hidden || !net) return;
+    if (net.up) announce(); else { net.tries = 0; net.open(); }
+  });
+  document.addEventListener('securitypolicyviolation', function (ev) {
+    if (/connect-src|default-src/.test(ev.violatedDirective || ev.effectiveDirective || '') && /^wss?:/.test(ev.blockedURI || '')) { blocked = true; if (room) render(); }
+  });
+  window.addEventListener('online', function () { if (net && !net.up) { net.tries = 0; net.open(); } });
+  window.addEventListener('pagehide', function () { if (net) net.pub('p/' + my.pid, { off: 1, n: my.name }, true); });
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted && net) { if (net.up) announce(); else { net.tries = 0; net.open(); } } });
+  window.addEventListener('hashchange', function () {
+    var r = parseCode(location.hash);
+    if (r && !room) { invite = r.code; curScr = ''; render(); }
+  });
+
+  // ───────────────────────── 시작 ─────────────────────────
+  purgeMq();
+  var first = parseCode(location.hash);
+  if (first && my.name) enter(first, false);
+  else { if (first) invite = first.code; render(); }
+
+  window.__bang = { get S() { return S; }, get room() { return room; }, get net() { return net; }, get pres() { return pres; }, get meta() { return meta; }, my: my, ui: ui };
+})();
+
+</script>
+</body>
+</html>
