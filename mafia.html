@@ -275,6 +275,7 @@ try{
   var qs = new URLSearchParams(location.search);
   if (qs.get('mq')) BROKERS = qs.get('mq').split(',');
   var TOPIC = 'maf3k/v1/', TITLE = '마피아', SPEED = qs.get('fast') ? 0.03 : 1;
+  var BOTN = ['덕배', '만득이', '춘삼이', '옥분이', '칠복이', '말순이', '꺽정이', '삼룡이', '봉팔이', '끝순이', '점례', '판돌이']; // 봇 이름 (타일에 '봇' 표시가 따로 붙는다)
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -380,12 +381,12 @@ try{
   function startGame() {
     var seats = lobbyHumans().slice(0, E.MAXP).map(function (x) { return { id: x.id, name: x.name, bot: false }; });
     var bots = Math.min((meta && meta.bots) || 0, E.MAXP - seats.length);
-    for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: '봇 ' + (i + 1), bot: true });
+    for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: BOTN[i % BOTN.length], bot: true });
     if (seats.length < E.MINP) { toast('4명부터 시작할 수 있습니다'); return; }
     launch(seats);
   }
   function solo() { if (!ensureName()) return; if (net) { net.close(); net = null; } room = { id: 'local', code: '', local: true, creator: true }; S = null; meta = null; pres = {}; chat = []; resetUi();
-    var seats = [{ id: my.pid, name: my.name, bot: false }]; for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: '봇 ' + i, bot: true }); launch(seats); }
+    var seats = [{ id: my.pid, name: my.name, bot: false }]; for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: BOTN[(i - 1) % BOTN.length], bot: true }); launch(seats); }
   // 봇은 방장 기기가 대신 움직인다 (방장이 없으면 자리 순서가 가장 앞선 사람)
   function scheduleBots() {
     clearTimeout(botT);
@@ -438,7 +439,7 @@ try{
   function renderLobby() {
     var host = isHost(), ppl = lobbyHumans(), humans = Math.min(ppl.length, E.MAXP), bots = Math.min((meta && meta.bots) || 0, E.MAXP - humans), total = humans + bots, rows = '';
     ppl.forEach(function (x, i) { rows += '<li><span class="dot on"></span><span class="nm">' + esc(x.name) + '</span>' + (x.id === my.pid ? '<span class="tag">나</span>' : '') + (meta && x.id === meta.h ? '<span class="tag host">방장</span>' : '') + (i >= E.MAXP ? '<span class="tag">관전</span>' : '') + '</li>'; });
-    for (var i = 0; i < bots; i++) rows += '<li><span class="nm">봇 ' + (i + 1) + '</span><span class="tag">봇</span></li>';
+    for (var i = 0; i < bots; i++) rows += '<li><span class="nm">' + BOTN[i % BOTN.length] + '</span><span class="tag">봇</span></li>';
     for (var j = total; j < E.MINP; j++) rows += '<li class="empty">빈자리</li>';
     var set = total >= E.MINP ? E.roleSet(total) : null, comp = set ? '마피아 ' + set.filter(function (r) { return r === 'mafia'; }).length + ' · 의사 1 · 경찰 1 · 시민 ' + set.filter(function (r) { return r === 'citizen'; }).length : '';
     var opening = room.creator && !everUp;

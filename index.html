@@ -1380,6 +1380,7 @@ try{
   var TITLE = '뱅! 3장 룰';
   var SPEED = qs.get('fast') ? 0.02 : 1; // 점검용: 봇 속도
 
+  var BOTN = ['덕배', '만득이', '춘삼이', '옥분이', '칠복이', '말순이', '꺽정이', '삼룡이', '봉팔이', '끝순이', '점례', '판돌이']; // 봇 이름 (타일에 '봇' 표시가 따로 붙는다)
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1723,7 +1724,7 @@ try{
   function lobbySeats() {
     var seats = lobbyHumans().slice(0, E.MAXP).map(function (x) { return { id: x.id, name: x.name, bot: false }; });
     var bots = Math.min((meta && meta.bots) || 0, E.MAXP - seats.length);
-    for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: '봇 ' + (i + 1), bot: true });
+    for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: BOTN[i % BOTN.length], bot: true });
     return uniqueNames(seats);
   }
   function launch(seats) {
@@ -1748,7 +1749,7 @@ try{
     room = { id: 'local', code: '', local: true, creator: true };
     S = null; meta = null; pres = {}; resetUi(); shown = { intro: '', over: '' };
     var seats = [{ id: my.pid, name: my.name, bot: false }];
-    for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: '봇 ' + i, bot: true });
+    for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: BOTN[(i - 1) % BOTN.length], bot: true });
     launch(seats);
   }
 
@@ -1919,7 +1920,7 @@ try{
       rows += '<li><span class="dot on"></span><span class="nm">' + esc(x.name) + '</span>' + (x.id === my.pid ? '<span class="tag">나</span>' : '') +
         (meta && x.id === meta.h ? '<span class="tag host">방장</span>' : '') + (i >= E.MAXP ? '<span class="tag">관전</span>' : '') + '</li>';
     });
-    for (var i = 0; i < bots; i++) rows += '<li><span class="nm">봇 ' + (i + 1) + '</span><span class="tag">봇</span></li>';
+    for (var i = 0; i < bots; i++) rows += '<li><span class="nm">' + BOTN[i % BOTN.length] + '</span><span class="tag">봇</span></li>';
     for (var j = total; j < E.MINP; j++) rows += '<li class="empty">빈자리</li>';
     var ctl;
     if (host) {
