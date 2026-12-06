@@ -441,7 +441,10 @@ try{
     schofield:  { n: '스코필드', g: 'wp', rng: 2, d: '무기 · 사거리 2.' },
     remington:  { n: '레밍턴', g: 'wp', rng: 3, d: '무기 · 사거리 3.' },
     carabine:   { n: '카빈 소총', g: 'wp', rng: 4, d: '무기 · 사거리 4.' },
-    winchester: { n: '윈체스터', g: 'wp', rng: 5, d: '무기 · 사거리 5.' }
+    winchester: { n: '윈체스터', g: 'wp', rng: 5, d: '무기 · 사거리 5.' },
+    // ── 확장판 전용 (x: 1) ──
+    bag:        { n: '가방', g: 'eq', ico: '🎒', x: 1, d: '내 앞에 놓는다. 턴을 마칠 때 들고 있을 수 있는 손패가 2장 늘어난다.' },
+    acro:       { n: '곡예', g: 'act', ico: '🤸', x: 1, d: '손패에서 다른 카드 2장을 골라 버리고, 덱에서 3장을 뽑는다.' }
   };
 
   // 80장 구성 (끗수+무늬). T = 10. S♠ H♥ D♦ C♣
@@ -467,7 +470,9 @@ try{
     schofield: 'JC QC KS',
     remington: 'KC',
     carabine: 'AC',
-    winchester: '8S'
+    winchester: '8S',
+    bag: '5C 6D',
+    acro: '4D 7C'
   };
   var RANKV = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
   var RANKL = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J' };
@@ -478,7 +483,7 @@ try{
       CARDS.push({ id: CARDS.length, k: k, s: tok[1], r: RANKV[tok[0]] || +tok[0] });
     });
   });
-  if (CARDS.length !== 80) throw new Error('deck size ' + CARDS.length);
+  if (CARDS.length !== 84) throw new Error('deck size ' + CARDS.length);
 
   var CHARS = {
     bart:        { n: '바트 캐시디', hp: 4, d: '생명을 1 잃을 때마다 덱에서 카드 1장을 뽑는다.' },
@@ -496,7 +501,8 @@ try{
     slab:        { n: '슬랩 더 킬러', hp: 4, d: '이 사람이 쏜 「뱅!」은 「빗나감!」 2장이 있어야 피할 수 있다.' },
     suzy:        { n: '수지 라파예트', hp: 4, d: '손패가 0장이 되면 즉시 덱에서 1장을 뽑는다.' },
     vulture:     { n: '벌처 샘', hp: 4, d: '누군가 탈락하면 그 사람의 카드를 전부 손으로 가져온다.' },
-    willy:       { n: '윌리 더 키드', hp: 4, d: '한 턴에 「뱅!」을 몇 장이든 쓸 수 있다.' }
+    willy:       { n: '윌리 더 키드', hp: 4, d: '한 턴에 「뱅!」을 몇 장이든 쓸 수 있다.' },
+    tank:        { n: '떡대 톰', hp: 5, x: 1, d: '능력이 없다. 대신 생명이 5.' }
   };
 
   var ROLES = {
@@ -617,28 +623,32 @@ try{
     seats = shuffle(seats.slice());
     var roles = shuffle(ROLESET[n].slice());
     var pick = opts.pick > 1 ? opts.pick : 1; // 캐릭터 후보 수 (2면 둘 중 하나를 고른다)
-    var chars = shuffle(Object.keys(CHARS));
+    var exp = !!opts.exp; // 확장판: 캐릭터·카드 추가와 밸런스 조정
+    var chars = shuffle(Object.keys(CHARS).filter(function (k) { return exp || !CHARS[k].x; }));
     var S = {
       gid: opts.gid || ('g' + Date.now().toString(36) + rnd(1e6).toString(36)),
-      v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick },
-      P: [], deck: shuffle(CARDS.map(function (c) { return c.id; })), disc: [],
+      v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick, exp: exp },
+      P: [], deck: shuffle(CARDS.filter(function (c) { return exp || !KIND[c.k].x; }).map(function (c) { return c.id; })), disc: [],
       turn: 0, tn: 1, bangs: 0, st: [], log: [], ln: 0, win: null, sus: []
     };
     seats.forEach(function (s, i) {
       var role = roles[i], co = chars.slice(i * pick, i * pick + pick);
       var p = { id: s.id, name: s.name, bot: !!s.bot, role: role, ch: null, hp: 0, max: 0, hand: [], tab: [], alive: true, shown: role === 'sheriff' };
-      if (pick === 1 || p.bot) setChar(p, co[rnd(co.length)]); else p.co = co;
+      if (pick === 1 || p.bot) setChar(S, p, co[rnd(co.length)]); else p.co = co;
       S.P.push(p); S.sus.push(0);
       if (role === 'sheriff') S.turn = i;
     });
     if (S.P.every(function (p) { return p.ch; })) begin(S);
     return S;
   }
-  function setChar(p, ch) { p.ch = ch; p.max = CHARS[ch].hp + (p.role === 'sheriff' ? 1 : 0); p.hp = p.max; delete p.co; }
+  // 캐릭터 기본 생명. 확장판에서는 폴 리그레트 4(상향), 제시 존스 3(하향)
+  function charHp(S, ch) { var x = S && S.opts && S.opts.exp; return x && ch === 'paul' ? 4 : x && ch === 'jesse' ? 3 : CHARS[ch].hp; }
+  function limit(p) { return p.hp + (tabCard(p, 'bag') >= 0 ? 2 : 0); } // 턴을 마칠 때의 손패 한도
+  function setChar(S, p, ch) { p.ch = ch; p.max = charHp(S, ch) + (p.role === 'sheriff' ? 1 : 0); p.hp = p.max; delete p.co; }
   function begin(S) {
     S.phase = 'play';
     S.P.forEach(function (p, i) { give(S, i, p.hp); });
-    log(S, 'info', '게임 시작 — 보안관은 ' + S.P[S.turn].name + '. 턴마다 카드 ' + S.opts.draw + '장을 뽑습니다');
+    log(S, 'info', '게임 시작 — 보안관은 ' + S.P[S.turn].name + '. 턴마다 카드 ' + S.opts.draw + '장을 뽑습니다' + (S.opts.exp ? ' (확장판 규칙)' : ''));
     S.st = [{ t: 'turn', s: S.turn, ph: 'dyn' }];
     log(S, 'turn', S.P[S.turn].name + '의 턴', { s: S.turn });
     run(S);
@@ -649,7 +659,7 @@ try{
     if (S.phase !== 'pick' || !p || !p.co) return bad('지금은 고를 수 없습니다');
     if (ch == null) ch = p.co[rnd(p.co.length)];
     if (p.co.indexOf(ch) < 0) return bad('고를 수 없는 캐릭터입니다');
-    setChar(p, ch);
+    setChar(S, p, ch);
     if (S.P.every(function (q) { return q.ch; })) begin(S);
     return OK;
   }
@@ -711,7 +721,11 @@ try{
         if (c >= 0) {
           var free = flip(S, f.s, isHeart, '감옥', false);
           rm(p.tab, c); S.disc.push(c);
-          if (!free) { log(S, 'info', p.name + ' 감옥에 갇혀 턴을 건너뜁니다', { s: f.s }); endTurn(S); return true; }
+          if (!free) {
+            log(S, 'info', p.name + ' 감옥에 갇혀 턴을 건너뜁니다' + (S.opts.exp ? ' (위로 카드 1장)' : ''), { s: f.s });
+            if (S.opts.exp) give(S, f.s, 1); // 확장판: 탈출에 실패하면 카드 1장을 받는다
+            endTurn(S); return true;
+          }
           log(S, 'info', p.name + ' 탈옥 성공', { s: f.s });
         }
         return true;
@@ -944,7 +958,10 @@ try{
         ts = others.filter(function (t) { return S.P[t].role !== 'sheriff' && tabCard(S.P[t], 'jail') < 0; });
         if (!ts.length) return no('감옥에 넣을 수 있는 상대가 없습니다');
         return { ok: true, targets: ts };
-      case 'dynamite': case 'barrel': case 'scope': case 'mustang':
+      case 'acro':
+        if (p.hand.length < 3) return no('함께 버릴 다른 카드 2장이 필요합니다');
+        return { ok: true, extra: 2 };
+      case 'dynamite': case 'barrel': case 'scope': case 'mustang': case 'bag':
         if (tabCard(p, k) >= 0) return no('같은 카드가 이미 놓여 있습니다');
         return { ok: true };
       default:
@@ -967,7 +984,7 @@ try{
   function actPlay(S, seat, a) {
     var p = S.P[seat], c, t, q;
     if (a.a === 'end') {
-      var ex = Math.max(0, p.hand.length - p.hp), d = a.d || [];
+      var ex = Math.max(0, p.hand.length - limit(p)), d = a.d || [];
       if (d.length !== ex || !distinctIn(d, p.hand)) return bad(ex ? '카드 ' + ex + '장을 골라 버려야 합니다' : '버릴 필요가 없습니다');
       d.forEach(function (x) { rm(p.hand, x); S.disc.push(x); });
       if (ex) log(S, 'discard', p.name + ' 손패 초과로 버림: ' + names(d), { s: seat });
@@ -999,6 +1016,8 @@ try{
       }
     }
     var k = kindOf(c), K = KIND[k], ek = k === 'missed' ? 'bang' : k;
+    var xd = null;
+    if (inf.extra) { xd = a.d || []; if (xd.length !== inf.extra || xd.indexOf(c) >= 0 || !distinctIn(xd, p.hand)) return bad('버릴 카드 ' + inf.extra + '장을 골라야 합니다'); }
     rm(p.hand, c);
     if (K.g === 'act') S.disc.push(c);
     var tn = inf.targets ? q.name : '';
@@ -1058,6 +1077,10 @@ try{
         q.tab.push(c);
         suspect(S, seat, t);
         log(S, 'play', p.name + ' → ' + tn + ' 「감옥」', { s: seat, t: t, c: c });
+        break;
+      case 'acro':
+        xd.forEach(function (y) { rm(p.hand, y); S.disc.push(y); });
+        log(S, 'draw', p.name + ' 「곡예」 ' + names(xd) + ' 버리고 카드 ' + give(S, seat, 3) + '장 뽑음', { s: seat, c: c });
         break;
       default: // 내 앞에 놓는 장비
         if (K.g === 'wp') {
@@ -1172,6 +1195,7 @@ try{
         p.hand.forEach(function (c) {
           var inf = playInfo(S, seat, c);
           if (!inf.ok) return;
+          if (inf.extra) { out.push({ a: 'play', c: c, d: shuffle(p.hand.filter(function (y) { return y !== c; })).slice(0, inf.extra) }); return; }
           if (!inf.targets) { out.push({ a: 'play', c: c }); return; }
           inf.targets.forEach(function (t) {
             if (!inf.pick) { out.push({ a: 'play', c: c, t: t }); return; }
@@ -1180,7 +1204,7 @@ try{
           });
         });
         if (p.ch === 'sid' && p.hp < p.max && p.hand.length >= 2) out.push({ a: 'sid', c: shuffle(p.hand.slice()).slice(0, 2) });
-        out.push({ a: 'end', d: shuffle(p.hand.slice()).slice(0, Math.max(0, p.hand.length - p.hp)) });
+        out.push({ a: 'end', d: shuffle(p.hand.slice()).slice(0, Math.max(0, p.hand.length - limit(p))) });
         break;
       case 'bang': out.push({ a: 'miss' }, { a: 'hit' }); break;
       case 'ind': case 'duel': out.push({ a: 'give' }, { a: 'hit' }); break;
@@ -1202,7 +1226,7 @@ try{
     KIND: KIND, CARDS: CARDS, CHARS: CHARS, ROLES: ROLES, ROLESET: ROLESET, MINP: MINP, MAXP: MAXP,
     SUITL: SUITL, RANKL: RANKL,
     newGame: newGame, chooseChar: chooseChar, act: act, run: run, pending: pending, playInfo: playInfo, legalActions: legalActions,
-    dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
+    charHp: charHp, limit: limit, dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
     tabCard: tabCard, weaponCard: weaponCard, kindOf: kindOf, cardName: cardName, cardFace: cardFace,
     winner: winner, setRng: setRng, rnd: rnd, shuffle: shuffle
   };
@@ -1222,7 +1246,7 @@ try{
   var BASE = {
     beer: 9, missed: 7, bang: 6, barrel: 8, mustang: 7, scope: 6, wellsfargo: 8, stagecoach: 7, gatling: 7,
     indians: 6, duel: 5, panic: 7, catbalou: 6, jail: 6, saloon: 4, store: 5, dynamite: 3,
-    volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6
+    volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6, bag: 7, acro: 5
   };
 
   // 이 카드가 나에게 얼마나 쓸모 있는가
@@ -1299,10 +1323,14 @@ try{
     var first = function (ts, fz) { for (var j = 0; j < fz.length; j++) if (ts.indexOf(fz[j]) >= 0) return fz[j]; return null; };
     var sheriff = S.P.filter(function (q) { return q.role === 'sheriff'; })[0];
 
-    var eq = ['barrel', 'mustang', 'scope'];
+    var eq = ['barrel', 'mustang', 'scope', 'bag'];
     for (i = 0; i < eq.length; i++) if ((c = of(eq[i])[0]) != null) return { a: 'play', c: c };
     var wps = hand.filter(function (x) { return K[kindOf(x)].g === 'wp'; }).sort(function (a, b) { return K[kindOf(b)].rng - K[kindOf(a)].rng; });
     if (wps.length && K[kindOf(wps[0])].rng > E.range(p)) return { a: 'play', c: wps[0] };
+    if ((c = of('acro')[0]) != null) { // 곡예: 쓸모없는 2장이 있으면 3장으로 바꾼다
+      var rest = sortByValue(S, seat, hand.filter(function (x) { return x !== c; }));
+      if (rest.length >= 2 && value(S, seat, rest[1]) <= 5) return { a: 'play', c: c, d: rest.slice(0, 2) };
+    }
     var dr = ['wellsfargo', 'stagecoach', 'store'];
     for (i = 0; i < dr.length; i++) if ((c = of(dr[i])[0]) != null) return { a: 'play', c: c };
     if (p.hp < p.max) {
@@ -1311,7 +1339,7 @@ try{
     }
     if ((c = of('dynamite')[0]) != null && p.hp >= 3 && E.rnd(2)) return { a: 'play', c: c };
 
-    var fz = foes(S, seat, hand.length > p.hp);
+    var fz = foes(S, seat, hand.length > E.limit(p));
     if (fz.length) {
       if ((c = of('jail')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t };
       if ((c = of('panic')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
@@ -1332,9 +1360,9 @@ try{
     }
     if (p.ch === 'sid' && p.hp < p.max && hand.length >= 2) {
       var low = sortByValue(S, seat, hand);
-      if (hand.length > p.hp || value(S, seat, low[1]) <= 4) return { a: 'sid', c: low.slice(0, 2) };
+      if (hand.length > E.limit(p) || value(S, seat, low[1]) <= 4) return { a: 'sid', c: low.slice(0, 2) };
     }
-    return { a: 'end', d: sortByValue(S, seat, p.hand).slice(0, Math.max(0, p.hand.length - p.hp)) };
+    return { a: 'end', d: sortByValue(S, seat, p.hand).slice(0, Math.max(0, p.hand.length - E.limit(p))) };
   }
 
   function choose(S, seat) {
@@ -1413,7 +1441,7 @@ try{
   var seen = null, everUp = false, netErr = 0, blocked = false; // blocked = 이 화면에서 외부 연결 자체가 금지됨(앱 안 미리보기 등)
   var healT = 0, syncT = 0, botT = 0, toastT = 0;
   var ui = { sel: null, mode: null, pick: [], sheet: null };
-  var soloN = 5, invite = null, curScr = '';
+  var soloN = 5, soloExp = LS.get('exp') === '1', invite = null, curScr = '';
   var shown = { intro: '', over: '' }, prevHp = {}, prevHand = {}, lastLn = 0, lastPend = '', touched = false;
 
   // ───────────────────────── 소리 ─────────────────────────
@@ -1658,7 +1686,7 @@ try{
     var jt = +LS.get('jt.' + r.id);
     if (jt) room.joinT = jt; else LS.set('jt.' + r.id, String(room.joinT));
     S = null; pres = {}; seen = null; everUp = LS.get('up.' + r.id) === '1'; netErr = 0; invite = null;
-    meta = room.creator ? { h: my.pid, hn: my.name, bots: +(LS.get('bots.' + r.id) || 0) } : null;
+    meta = room.creator ? { h: my.pid, hn: my.name, bots: +(LS.get('bots.' + r.id) || 0), exp: LS.get('exp') === '1' ? 1 : 0 } : null;
     resetUi(); shown = { intro: '', over: '' };
     LS.prune(r.id);
     var saved = LS.get('s.' + r.id);
@@ -1727,8 +1755,8 @@ try{
     for (var i = 0; i < bots; i++) seats.push({ id: 'bot' + (i + 1), name: BOTN[i % BOTN.length], bot: true });
     return uniqueNames(seats);
   }
-  function launch(seats) {
-    var T = E.newGame(seats, { draw: DRAW, pick: 2 });
+  function launch(seats, exp) {
+    var T = E.newGame(seats, { draw: DRAW, pick: 2, exp: !!exp });
     T.host = my.pid; T.drv = null; T.ep = nextEp();
     for (var i = 0; i < T.P.length; i++) if (T.P[i].id === my.pid) T.drv = i;
     commit(T);
@@ -1736,11 +1764,11 @@ try{
   function startGame() {
     var seats = lobbySeats();
     if (seats.length < E.MINP) { toast('4명부터 시작할 수 있습니다. 봇을 추가해 보세요'); return; }
-    launch(seats);
+    launch(seats, meta && meta.exp);
   }
   function rematch() {
     if (!S || !S.P) return;
-    launch(S.P.map(function (p) { return { id: p.id, name: p.name, bot: p.bot }; }));
+    launch(S.P.map(function (p) { return { id: p.id, name: p.name, bot: p.bot }; }), S.opts && S.opts.exp);
   }
   function toLobby() { commit({ phase: 'lobby', ep: nextEp() }); }
   function solo() {
@@ -1750,7 +1778,7 @@ try{
     S = null; meta = null; pres = {}; resetUi(); shown = { intro: '', over: '' };
     var seats = [{ id: my.pid, name: my.name, bot: false }];
     for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: BOTN[(i - 1) % BOTN.length], bot: true });
-    launch(seats);
+    launch(seats, soloExp);
   }
 
   // ───────────────────────── 봇 진행 ─────────────────────────
@@ -1823,7 +1851,7 @@ try{
   function pickNeed() {
     var me = mySeat(); if (me < 0) return 0;
     var p = S.P[me];
-    return ui.mode === 'discard' ? Math.max(0, p.hand.length - p.hp) : ui.mode === 'sid' ? 2 : ui.mode === 'sid2' ? 2 * (1 - p.hp) : 0;
+    return ui.mode === 'discard' ? Math.max(0, p.hand.length - E.limit(p)) : ui.mode === 'acro' ? 2 : ui.mode === 'sid' ? 2 : ui.mode === 'sid2' ? 2 * (1 - p.hp) : 0;
   }
   function fixUi() {
     if (!S || !S.P) { ui.sel = null; ui.mode = null; ui.pick = []; return; }
@@ -1831,7 +1859,7 @@ try{
     if (!p || p.hand.indexOf(ui.sel) < 0) ui.sel = null;
     var mine = !!pd && pd.seat === me && p && !p.bot;
     if (mine && pd.kind === 'sid') { if (ui.mode !== 'sid2') { ui.mode = 'sid2'; ui.pick = []; } }
-    else if (!(mine && pd.kind === 'play' && (ui.mode === 'discard' || ui.mode === 'sid'))) { ui.mode = null; ui.pick = []; }
+    else if (!(mine && pd.kind === 'play' && (ui.mode === 'discard' || ui.mode === 'sid' || (ui.mode === 'acro' && p.hand.indexOf(ui.acro) >= 0)))) { ui.mode = null; ui.pick = []; }
     if (p) ui.pick = ui.pick.filter(function (c) { return p.hand.indexOf(c) >= 0; });
     if (ui.sheet && ui.sheet.name === 'pick' && !(mine && pd.kind === 'play' && ui.sel != null)) ui.sheet = null;
     if (S.phase === 'play' && me >= 0 && shown.intro !== S.gid && LS.get('intro') !== S.gid) { shown.intro = S.gid; LS.set('intro', S.gid); if (!ui.sheet) ui.sheet = { name: 'intro' }; }
@@ -1900,6 +1928,7 @@ try{
       '<div class="or">또는</div>' +
       '<div class="row"><div class="seg">' + [4, 5, 6, 7].map(function (n) { return '<button data-solo="' + n + '" class="' + (n === soloN ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div>' +
       '<button class="btn' + (inClaude ? ' pri' : '') + '" style="flex:1" data-act="solo">봇과 혼자 연습 (' + soloN + '인)</button></div>' +
+      '<div class="row"><span class="note">연습 규칙</span><div class="seg"><button data-exp="0" class="' + (soloExp ? '' : 'on') + '">기본</button><button data-exp="1" class="' + (soloExp ? 'on' : '') + '">확장판</button></div></div>' +
       '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="bgm">' + (Sfx.bgmOn() ? '음악 끄기' : '음악 켜기') + '</button><button class="link" data-act="sound">' + (Sfx.muted() ? '효과음 켜기' : '효과음 끄기') + '</button><span>비공식 팬 구현</span></div>';
   }
 
@@ -1927,9 +1956,10 @@ try{
     if (host) {
       ctl = '<div class="row"><span class="note">봇</span><div class="seg"><button data-act="botm"' + (bots <= 0 ? ' disabled' : '') + '>−</button><button disabled>' + bots + '</button><button data-act="botp"' + (total >= E.MAXP ? ' disabled' : '') + '>＋</button></div>' +
         '<button class="btn pri" style="flex:1" data-act="start"' + (total < E.MINP || !(net && net.up) ? ' disabled' : '') + '>게임 시작 (' + total + '명)</button></div>' +
+        '<div class="row"><span class="note">규칙</span><div class="seg"><button data-act="exp0" class="' + (meta.exp ? '' : 'on') + '">기본</button><button data-act="exp1" class="' + (meta.exp ? 'on' : '') + '">확장판</button></div><button class="link" data-act="help">확장판이란?</button></div>' +
         '<p class="note">4~7명이 필요합니다. 모자라면 봇으로 채울 수 있어요. 지금 접속해 있는 사람만 게임에 들어갑니다.</p>';
     } else {
-      ctl = '<p class="note">' + (meta ? '방장 ' + esc(meta.hn || '') + ' 님이 시작하면 게임이 열립니다.' : '방장이 접속하면 방이 열립니다. 잠시 기다려 주세요.') + '</p>';
+      ctl = '<p class="note">' + (meta ? '방장 ' + esc(meta.hn || '') + ' 님이 시작하면 게임이 열립니다. 규칙: ' + (meta.exp ? '확장판' : '기본') + '.' : '방장이 접속하면 방이 열립니다. 잠시 기다려 주세요.') + '</p>';
     }
     var opening = room.creator && !everUp; // 연결 전에는 코드가 바뀔 수 있으므로 아직 보여 주지 않는다
     $('lobby').innerHTML =
@@ -1948,7 +1978,7 @@ try{
       if (p.co) {
         h += '<p class="note">둘 중 한 명을 고르세요. 다른 사람에게는 모두 고른 뒤에 공개됩니다.</p>';
         h += p.co.map(function (c) {
-          return '<button class="pk" data-act="pickch:' + c + '"><b>' + CH[c].n + '</b><span class="pk-hp">생명 ' + (CH[c].hp + (p.role === 'sheriff' ? 1 : 0)) + '</span><span class="pk-d">' + CH[c].d + '</span></button>';
+          return '<button class="pk" data-act="pickch:' + c + '"><b>' + CH[c].n + '</b><span class="pk-hp">생명 ' + (E.charHp(S, c) + (p.role === 'sheriff' ? 1 : 0)) + '</span><span class="pk-d">' + CH[c].d + '</span></button>';
         }).join('');
       } else h += '<div class="pk on"><b>' + CH[p.ch].n + '</b><span class="pk-hp">생명 ' + p.max + '</span><span class="pk-d">' + CH[p.ch].d + '</span></div><p class="note">골랐습니다. 다른 사람을 기다리는 중…</p>';
     } else h += '<p class="note">관전 중입니다. 모두 캐릭터를 고르면 게임이 시작됩니다.</p>';
@@ -2032,11 +2062,14 @@ try{
             need = pickNeed();
             t = '<b>버릴 카드 ' + need + '장을 고르세요</b><small>' + ui.pick.length + '/' + need + '장 선택 — 손패는 현재 생명(' + p.hp + ')까지</small>';
             b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 턴 종료', 'endok', 'pri sm', ui.pick.length !== need);
+          } else if (ui.mode === 'acro') {
+            t = '<b>「곡예」 — 버릴 카드 2장을 고르세요</b><small>' + ui.pick.length + '/2장 선택 — 버리고 3장을 뽑습니다</small>';
+            b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 3장 뽑기', 'acrook', 'pri sm', ui.pick.length !== 2);
           } else if (ui.mode === 'sid') {
             t = '<b>버릴 카드 2장을 고르세요</b><small>' + ui.pick.length + '/2장 선택 — 생명 +1</small>';
             b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 회복', 'sidok', 'pri sm', ui.pick.length !== 2);
           } else {
-            var ex = Math.max(0, p.hand.length - p.hp);
+            var ex = Math.max(0, p.hand.length - E.limit(p));
             var free = p.ch === 'willy' || E.tabCard(p, 'volcanic') >= 0;
             t = '<b>내 턴입니다</b><small>뱅! ' + (free ? '제한 없음' : S.bangs + '/1') + ' · 사거리 ' + ctx.rng + '</small>';
             b = (p.ch === 'sid' && p.hp < p.max && p.hand.length >= 2 ? btn('능력', 'sid', 'sm') : '') + btn(ex ? '턴 종료 (' + ex + '장 버림)' : '턴 종료', 'end', 'pri sm');
@@ -2086,7 +2119,7 @@ try{
     return { cls: cls, html: '<div class="p-t">' + t + '</div>' + (b ? '<div class="p-b">' + b + '</div>' : '') + (x ? '<div class="p-x">' + x + '</div>' : '') };
   }
   var ORDER = ['bang', 'missed', 'beer', 'saloon', 'gatling', 'indians', 'duel', 'panic', 'catbalou', 'stagecoach', 'wellsfargo', 'store', 'jail', 'dynamite',
-    'barrel', 'mustang', 'scope', 'volcanic', 'schofield', 'remington', 'carabine', 'winchester'];
+    'barrel', 'mustang', 'scope', 'bag', 'acro', 'volcanic', 'schofield', 'remington', 'carabine', 'winchester'];
   function handHTML(ctx) {
     if (ctx.me < 0) return '<p class="spect">관전 중입니다. 다른 사람의 손패는 보이지 않습니다.</p>';
     var p = S.P[ctx.me];
@@ -2240,8 +2273,8 @@ try{
       q.tab.map(function (c) { return cardHTML(c, '', 'data-x="' + c + '"'); }).join('') + '</div>';
   }
   function helpHTML() {
-    var cards = Object.keys(K).map(function (k) { return '<div><b>' + (K[k].ico ? K[k].ico + ' ' : '') + K[k].n + '</b> — ' + K[k].d + '</div>'; }).join('');
-    var chars = Object.keys(CH).map(function (k) { return '<div><b>' + CH[k].n + '</b> (생명 ' + CH[k].hp + ') — ' + CH[k].d + '</div>'; }).join('');
+    var cards = Object.keys(K).map(function (k) { return '<div><b>' + (K[k].ico ? K[k].ico + ' ' : '') + K[k].n + '</b>' + (K[k].x ? ' <i>(확장판)</i>' : '') + ' — ' + K[k].d + '</div>'; }).join('');
+    var chars = Object.keys(CH).map(function (k) { return '<div><b>' + CH[k].n + '</b> (생명 ' + CH[k].hp + ')' + (CH[k].x ? ' <i>(확장판)</i>' : '') + ' — ' + CH[k].d + '</div>'; }).join('');
     return '<h2>규칙 한눈에</h2>' +
       '<h3>목표 — 역할마다 다릅니다</h3><ul>' +
       '<li><b>보안관</b> (공개, 생명 +1, 첫 턴): 무법자와 배신자를 모두 쓰러뜨리면 승리.</li>' +
@@ -2261,7 +2294,8 @@ try{
       '<li>마지막 생명을 잃는 순간 손에 「맥주」가 있으면 자동으로 마십니다.</li></ul>' +
       '<h3>탈락과 보상</h3><ul><li>무법자를 쓰러뜨린 사람은 카드 3장을 받습니다.</li><li>보안관이 부관을 쓰러뜨리면 보안관의 카드를 전부 버립니다.</li><li>탈락자의 카드는 버린 더미로 갑니다.</li></ul>' +
       '<h3>3장 규칙에 맞춰 바뀐 캐릭터</h3><ul><li>킷 칼슨: 4장을 보고 3장을 가져갑니다.</li><li>제시 존스·페드로 라미레즈: 첫 장만 다른 곳에서, 나머지 2장은 덱에서.</li><li>블랙 잭: 두 번째 카드가 ♥·♦면 네 번째 장을 뽑습니다.</li></ul>' +
-      '<h3>카드 22종</h3><div class="defs">' + cards + '</div>' +
+      '<h3>확장판 (방장이 대기실에서 켭니다)</h3><ul><li>캐릭터 추가: 떡대 톰 — 능력 없음, 생명 5.</li><li>폴 리그레트 생명 3 → 4, 제시 존스 생명 4 → 3.</li><li>카드 추가: 「가방」 2장(손패 한도 +2), 「곡예」 2장(2장 버리고 3장 뽑기).</li><li>감옥 탈출에 실패해 턴을 건너뛸 때 카드 1장을 받습니다.</li></ul>' +
+      '<h3>카드</h3><div class="defs">' + cards + '</div>' +
       '<h3>캐릭터 16명</h3><div class="defs">' + chars + '</div>';
   }
 
@@ -2303,6 +2337,7 @@ try{
       case 'sound': toast(Sfx.toggle() ? '효과음을 껐습니다' : '효과음을 켰습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
       case 'bgm': toast(Sfx.toggleBgm() ? '배경음악을 켰습니다' : '배경음악을 껐습니다'); if (curScr === 'home') { curScr = ''; render(); } else renderSheet(true); break;
       case 'leave': ui.sheet = null; leave(); break;
+      case 'exp0': case 'exp1': if (isHost() && meta) { meta.exp = act === 'exp1' ? 1 : 0; LS.set('exp', String(meta.exp)); pubMeta(); render(); } break;
       case 'botm': case 'botp':
         if (!isHost() || !meta) break;
         meta.bots = Math.max(0, Math.min(E.MAXP - 1, (meta.bots || 0) + (act === 'botp' ? 1 : -1)));
@@ -2324,10 +2359,14 @@ try{
         if (S && S.P && S.phase === 'play' && me >= 0) { var want = !S.paused; admin(function (T) { T.paused = want; }, function (X) { return !!X.paused === want; }); }
         break;
       case 'unsel': ui.sel = null; renderGame(); break;
-      case 'use': send({ a: 'play', c: ui.sel }); break;
+      case 'use':
+        if (E.kindOf(ui.sel) === 'acro') { ui.mode = 'acro'; ui.acro = ui.sel; ui.pick = []; ui.sel = null; renderGame(); }
+        else send({ a: 'play', c: ui.sel });
+        break;
+      case 'acrook': send({ a: 'play', c: ui.acro, d: ui.pick.slice() }); break;
       case 'end':
         if (!p) break;
-        if (p.hand.length > p.hp) { ui.mode = 'discard'; ui.pick = []; ui.sel = null; renderGame(); }
+        if (p.hand.length > E.limit(p)) { ui.mode = 'discard'; ui.pick = []; ui.sel = null; renderGame(); }
         else send({ a: 'end', d: [] });
         break;
       case 'endok': send({ a: 'end', d: ui.pick.slice() }); break;
@@ -2343,11 +2382,12 @@ try{
     var t = ev.target;
     touched = true; keepAwake();
     if (t.id === 'scrim') { if (ui.sheet && ui.sheet.name !== 'intro') closeSheet(); return; }
-    t = t.closest && t.closest('[data-act],[data-card],[data-seat],[data-solo],[data-take],[data-back],[data-jesse],[data-x]');
+    t = t.closest && t.closest('[data-act],[data-card],[data-seat],[data-solo],[data-exp],[data-take],[data-back],[data-jesse],[data-x]');
     if (!t || t.disabled) return;
     var d = t.dataset;
     Sfx.play(d.card ? 'card' : 'tap'); Sfx.music();
     if (d.act) return onAct(d.act);
+    if (d.exp) { soloExp = d.exp === '1'; LS.set('exp', d.exp); var nm0 = $('nm'); if (nm0) my.name = nm0.value.trim().slice(0, 10); renderHome(); return; }
     if (d.solo) { soloN = +d.solo; var nm = $('nm'); if (nm) my.name = nm.value.trim().slice(0, 10); renderHome(); return; }
     if (!S || !S.P) return;
     if (d.take) return send({ a: 'take', c: +d.take });
@@ -2358,6 +2398,7 @@ try{
       var c = +d.card, me = mySeat();
       if (me < 0 || S.P[me].hand.indexOf(c) < 0) return;
       if (ui.mode) {
+        if (ui.mode === 'acro' && c === ui.acro) return; // 곡예 카드 자신은 버릴 수 없다
         var need = pickNeed(), i = ui.pick.indexOf(c);
         if (i >= 0) ui.pick.splice(i, 1); else { if (ui.pick.length >= need) ui.pick.shift(); ui.pick.push(c); }
       } else ui.sel = ui.sel === c ? null : c;
