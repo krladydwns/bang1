@@ -275,7 +275,7 @@ try{
   var qs = new URLSearchParams(location.search);
   if (qs.get('mq')) BROKERS = qs.get('mq').split(',');
   var TOPIC = 'maf3k/v1/', TITLE = '마피아', SPEED = qs.get('fast') ? 0.03 : 1;
-  var BOTN = ['카리나', '장원영', '윈터', '권은비', '안유진', '제니', '지수', '로제', '태연', '아이유', '미연', '설윤']; // 봇 이름 (타일에 '봇' 표시가 따로 붙는다)
+  var BOTN = ['짱구', '철수', '영희', '맹구', '훈이', '스폰지밥', '뚱이', '징징이', '유리', '다람이', '집게사장', '흰둥이']; // 봇 이름 (타일에 '봇' 표시가 따로 붙는다)
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
