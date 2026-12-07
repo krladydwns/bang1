@@ -630,7 +630,7 @@ try{
     var roles = shuffle(ROLESET[n].slice());
     var pick = opts.pick > 1 ? opts.pick : 1; // 캐릭터 후보 수 (2면 둘 중 하나를 고른다)
     var exp = !!opts.exp; // 확장판: 캐릭터·카드 추가와 밸런스 조정
-    var chars = shuffle(Object.keys(CHARS).filter(function (k) { return exp || !CHARS[k].x; }));
+    var chars = shuffle(Object.keys(CHARS).filter(function (k) { return exp ? k !== 'pedro' : !CHARS[k].x; })); // 확장판: 전용 캐릭터 추가, 페드로 라미레즈 제외
     var S = {
       gid: opts.gid || ('g' + Date.now().toString(36) + rnd(1e6).toString(36)),
       v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick, exp: exp },
@@ -647,8 +647,8 @@ try{
     if (S.P.every(function (p) { return p.ch; })) begin(S);
     return S;
   }
-  // 캐릭터 기본 생명. 확장판에서는 폴 리그레트 4(상향), 제시 존스 3(하향)
-  function charHp(S, ch) { var x = S && S.opts && S.opts.exp; return x && ch === 'paul' ? 4 : x && ch === 'jesse' ? 3 : CHARS[ch].hp; }
+  // 캐릭터 기본 생명. 확장판에서는 폴 리그레트 4(상향)
+  function charHp(S, ch) { var x = S && S.opts && S.opts.exp; return x && ch === 'paul' ? 4 : CHARS[ch].hp; }
   function limit(p) { return p.hp + (tabCard(p, 'bag') >= 0 ? 2 : 0); } // 턴을 마칠 때의 손패 한도
   function setChar(S, p, ch) { p.ch = ch; p.max = charHp(S, ch) + (p.role === 'sheriff' ? 1 : 0); p.hp = p.max; delete p.co; }
   function begin(S) {
@@ -1261,13 +1261,25 @@ try{
     volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6, bag: 7, acro: 5, dual: 6, vest: 8
   };
 
-  // 이 카드가 나에게 얼마나 쓸모 있는가
-  function value(S, seat, c) {
+  // 이 카드가 나에게 얼마나 쓸모 있는가. held = 함께 들고 있을 다른 카드들(기본은 내 손패). 같은 종류가 이미 넉넉하면 값이 떨어진다.
+  function value(S, seat, c, held) {
     var p = S.P[seat], k = kindOf(c), v = BASE[k] || 4;
-    if (K[k].g === 'eq' && k !== 'jail' && E.tabCard(p, k) >= 0) v = 1;
-    if (K[k].g === 'wp' && K[k].rng <= E.range(p)) v = 1;
-    if (k === 'beer' && E.aliveSeats(S).length <= 2) v = 0;
-    if (p.ch === 'calamity' && (k === 'bang' || k === 'missed')) v = 7;
+    held = (held || p.hand).filter(function (x) { return x !== c; });
+    var have = function (kk) { return held.filter(function (x) { return kindOf(x) === kk; }).length; };
+    if (K[k].g === 'eq' && k !== 'jail' && (E.tabCard(p, k) >= 0 || have(k))) v = 1;       // 이미 놓았거나 손에 또 있는 장비
+    if (K[k].g === 'wp') {
+      var bestHeld = Math.max.apply(null, [E.range(p)].concat(held.filter(function (x) { return K[kindOf(x)].g === 'wp'; }).map(function (x) { return K[kindOf(x)].rng; })));
+      if (K[k].rng <= bestHeld) v = 1; else v += (K[k].rng - E.range(p)) * 0.5;
+    }
+    if (k === 'beer') v = E.aliveSeats(S).length <= 2 ? 0 : p.hp < p.max ? 9.5 : 7;
+    if (k === 'missed' || k === 'bang') {
+      var cal = p.ch === 'calamity', same = cal ? have('bang') + have('missed') : have(k), lim = E.bangLimit(S, seat);
+      if (k === 'bang' && !cal) v = same < (lim === Infinity ? 4 : lim + 1) ? 6.5 : 3;   // 턴에 쓸 수 있는 양 +1장(결투·인디언 대비)까지만 값지다
+      else if (k === 'missed' && !cal) v = same < 2 ? 7.5 : same < 3 ? 5 : 3;
+      else v = same < 4 ? 7 : 4;
+    }
+    if (k === 'saloon') v = p.hp < p.max ? 6 : 3;
+    if (k === 'jail' && have('jail')) v = 4;
     return v;
   }
   function sortByValue(S, seat, cs, desc) {
@@ -1417,7 +1429,10 @@ try{
         var fz = foes(S, seat, true).filter(function (i) { var q = S.P[i]; return q.hand.length && !(q.ch === 'suzy' && q.hand.length === 1); });
         return { a: 'pick', from: fz.length ? fz[0] : -1 };
       case 'pedro': return { a: 'pick', disc: value(S, seat, S.disc[S.disc.length - 1]) >= 6 };
-      case 'kit': return { a: 'pick', back: sortByValue(S, seat, f.cards)[0] };
+      case 'kit': // 킷 칼슨: 손패와 후보를 한데 놓고, 빼도 가장 덜 아쉬운 1장을 덱으로 돌려보낸다
+        var all = p.hand.concat(f.cards), back = f.cards[0], bv = Infinity;
+        f.cards.forEach(function (x) { var v = value(S, seat, x, all); if (v < bv) { bv = v; back = x; } });
+        return { a: 'pick', back: back };
       case 'sid': return { a: 'sid', c: sortByValue(S, seat, p.hand).slice(0, 2 * (1 - p.hp)) };
     }
     return null;
@@ -2333,7 +2348,7 @@ try{
       '<li>마지막 생명을 잃는 순간 손에 「맥주」가 있으면 자동으로 마십니다.</li></ul>' +
       '<h3>탈락과 보상</h3><ul><li>무법자를 쓰러뜨린 사람은 카드 3장을 받습니다.</li><li>보안관이 부관을 쓰러뜨리면 보안관의 카드를 전부 버립니다.</li><li>탈락자의 카드는 버린 더미로 갑니다.</li></ul>' +
       '<h3>3장 규칙에 맞춰 바뀐 캐릭터</h3><ul><li>킷 칼슨: 4장을 보고 3장을 가져갑니다.</li><li>제시 존스·페드로 라미레즈: 첫 장만 다른 곳에서, 나머지 2장은 덱에서.</li><li>블랙 잭: 두 번째 카드가 ♥·♦면 네 번째 장을 뽑습니다.</li></ul>' +
-      '<h3>확장판 (방장이 대기실에서 켭니다)</h3><ul><li>캐릭터 추가: 떡대 톰 — 능력 없음, 생명 5.</li><li>폴 리그레트 생명 3 → 4, 제시 존스 생명 4 → 3.</li><li>카드 추가: 「가방」 2장(손패 한도 +2), 「곡예」 2장(2장 버리고 3장 뽑기), 「쌍권총」 2장(뱅! 턴당 2장), 「방탄조끼」 2장(피해 한 번을 막고 버려짐).</li><li>감옥 탈출에 실패해 턴을 건너뛸 때 카드 1장을 받습니다.</li></ul>' +
+      '<h3>확장판 (방장이 대기실에서 켭니다)</h3><ul><li>캐릭터 추가: 떡대 톰 — 능력 없음, 생명 5.</li><li>폴 리그레트 생명 3 → 4. 페드로 라미레즈는 나오지 않습니다.</li><li>카드 추가: 「가방」 2장(손패 한도 +2), 「곡예」 2장(2장 버리고 3장 뽑기), 「쌍권총」 2장(뱅! 턴당 2장), 「방탄조끼」 2장(피해 한 번을 막고 버려짐).</li><li>감옥 탈출에 실패해 턴을 건너뛸 때 카드 1장을 받습니다.</li></ul>' +
       '<h3>카드</h3><div class="defs">' + cards + '</div>' +
       '<h3>캐릭터 16명</h3><div class="defs">' + chars + '</div>';
   }
