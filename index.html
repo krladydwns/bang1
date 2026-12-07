@@ -1356,24 +1356,28 @@ try{
     if ((c = of('dynamite')[0]) != null && p.hp >= 3 && E.rnd(2)) return { a: 'play', c: c };
 
     var fz = foes(S, seat, hand.length > E.limit(p));
+    // 배신자: 카드를 아끼며 버틴다. 공격 카드는 ① 막타(생명 1인 상대)일 때 ② 어차피 버려야 할 만큼 손패가 넘칠 때 ③ 3명 이하로 줄었을 때만 쓴다.
+    // 강탈(카드 벌이)·감옥·장비·드로우는 평소대로 쓴다.
+    var hoard = p.role === 'renegade' && E.aliveSeats(S).length > 3 && hand.length <= E.limit(p);
+    var shots = hoard ? fz.filter(function (x) { return S.P[x].hp <= 1; }) : fz;
     if (fz.length) {
       if ((c = of('jail')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t };
       var loot = fz.filter(function (x) { return pickFrom(S, x) != null; }); // 빼앗거나 버리게 할 만한 카드가 있는 적만
       if ((c = of('panic')[0]) != null && (t = first(info[c].targets, loot)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
       if ((c = of('catbalou')[0]) != null && (t = first(info[c].targets, loot)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
       var riskSheriff = p.role !== 'outlaw' && p.role !== 'sheriff' && sheriff.alive && sheriff.hp <= 1 && E.aliveSeats(S).length > 2;
-      if (!riskSheriff) {
+      if (!riskSheriff && (!hoard || shots.length)) {
         if ((c = of('gatling')[0]) != null) return { a: 'play', c: c };
         if ((c = of('indians')[0]) != null) return { a: 'play', c: c };
       }
       var myBangs = E.respCards(p, 'bang').length;
       if ((c = of('duel')[0]) != null && myBangs >= 1) {
-        t = first(info[c].targets, fz);
+        t = first(info[c].targets, shots);
         if (t != null && (myBangs >= 2 || S.P[t].hand.length <= 2)) return { a: 'play', c: c, t: t };
       }
       var bangs = of('bang');
       if (p.ch === 'calamity') { var ms = of('missed'); if (ms.length >= 2) bangs = bangs.concat(ms.slice(1)); }
-      if (bangs.length && (t = first(info[bangs[0]].targets, fz)) != null) return { a: 'play', c: bangs[0], t: t };
+      if (bangs.length && (t = first(info[bangs[0]].targets, shots)) != null) return { a: 'play', c: bangs[0], t: t };
     }
     if (p.ch === 'sid' && p.hp < p.max && hand.length >= 2) {
       var low = sortByValue(S, seat, hand);
