@@ -1511,7 +1511,7 @@ try{
     function raw() {
       try {
         if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
-        if (ctx.state === 'suspended') ctx.resume();
+        if (ctx.state !== 'running') { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } // iOS는 'interrupted' 상태도 있다
         return ctx;
       } catch (e) { return null; }
     }
@@ -1595,8 +1595,43 @@ try{
     }
     document.addEventListener('visibilitychange', function () {
       if (!ctx) return;
-      try { if (document.hidden) ctx.suspend(); else if (bgm || !muted) ctx.resume(); } catch (e) {}
+      try { if (document.hidden) { ctx.suspend(); if (hush) hush.pause(); } else if (bgm || !muted) raw(); } catch (e) {}
     });
+    // ── 아이폰 대응 ──
+    // 1) 옆면 무음 스위치가 켜져 있으면 합성음이 통째로 꺼진다 → 오디오 세션을 '재생'으로 바꾸거나(신형),
+    //    무음 파일을 조용히 틀어 둬서(구형) 미디어 채널로 나가게 한다.
+    // 2) 잠금·앱 전환·전화 뒤에는 오디오가 멈춘 채 돌아온다 → 터치할 때마다 다시 깨우고, 안 깨어나면 새로 만든다.
+    var hush = null, IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    function silentWav() {
+      var n = 2000, b = new Uint8Array(44 + n), dv = new DataView(b.buffer), w = function (o, t) { for (var i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true);
+      for (var i = 44; i < b.length; i++) b[i] = 128;
+      var bin = ''; for (var j = 0; j < b.length; j++) bin += String.fromCharCode(b[j]);
+      return 'data:audio/wav;base64,' + btoa(bin);
+    }
+    var wakeT = 0, stuck = false;
+    function wake() {
+      if (muted && !bgm) return;
+      try {
+        if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; }
+        else if (IOS) {
+          if (!hush) { hush = new Audio(silentWav()); hush.loop = true; hush.setAttribute('playsinline', ''); hush.preload = 'auto'; }
+          if (hush.paused) { var hp = hush.play(); if (hp && hp.catch) hp.catch(function () {}); }
+        }
+      } catch (e) {}
+      if (stuck && ctx && ctx.state !== 'running') { // 지난번에 깨워도 안 돌아왔다(사파리에서 가끔 굳는다) → 버리고 이 터치에서 새로 만든다
+        try { ctx.close(); } catch (e) {}
+        ctx = null; mg = null; noiseBuf = null; if (timer) { clearInterval(timer); timer = 0; }
+      }
+      stuck = false;
+      if (!raw()) return;
+      music();
+      clearTimeout(wakeT);
+      wakeT = setTimeout(function () { stuck = !!ctx && ctx.state !== 'running' && !document.hidden; }, 600);
+    }
+    ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, wake, true); });
+    window.addEventListener('pageshow', function () { if (ctx && (bgm || !muted)) raw(); });
     return {
       music: music, bgmOn: function () { return bgm; },
       toggleBgm: function () { bgm = !bgm; LS.set('bgm', bgm ? '1' : '0'); music(); return bgm; },
