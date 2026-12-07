@@ -1412,8 +1412,10 @@ try{
       case 'ind': case 'duel': return { a: 'give' };
       case 'store': return { a: 'take', c: sortByValue(S, seat, f.cards, true)[0] };
       case 'jesse':
-        var fz = foes(S, seat, true).filter(function (i) { return S.P[i].hand.length; });
-        return { a: 'pick', from: fz.length && E.rnd(3) === 0 ? fz[0] : -1 };
+        // 제시 존스: 적 손에서 가져오면 나는 +1장, 적은 −1장이라 덱에서 뽑는 것보다 항상 이득. 적이 있으면 반드시 쓴다.
+        // 우선순위가 가장 높은 적부터 (손패 1장뿐인 수지 라파예트는 바로 다시 뽑으므로 피한다)
+        var fz = foes(S, seat, true).filter(function (i) { var q = S.P[i]; return q.hand.length && !(q.ch === 'suzy' && q.hand.length === 1); });
+        return { a: 'pick', from: fz.length ? fz[0] : -1 };
       case 'pedro': return { a: 'pick', disc: value(S, seat, S.disc[S.disc.length - 1]) >= 6 };
       case 'kit': return { a: 'pick', back: sortByValue(S, seat, f.cards)[0] };
       case 'sid': return { a: 'sid', c: sortByValue(S, seat, p.hand).slice(0, 2 * (1 - p.hp)) };
