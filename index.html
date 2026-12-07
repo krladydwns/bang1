@@ -444,7 +444,9 @@ try{
     winchester: { n: '윈체스터', g: 'wp', rng: 5, d: '무기 · 사거리 5.' },
     // ── 확장판 전용 (x: 1) ──
     bag:        { n: '가방', g: 'eq', ico: '🎒', x: 1, d: '내 앞에 놓는다. 턴을 마칠 때 들고 있을 수 있는 손패가 2장 늘어난다.' },
-    acro:       { n: '곡예', g: 'act', ico: '🤸', x: 1, d: '손패에서 다른 카드 2장을 골라 버리고, 덱에서 3장을 뽑는다.' }
+    acro:       { n: '곡예', g: 'act', ico: '🤸', x: 1, d: '손패에서 다른 카드 2장을 골라 버리고, 덱에서 3장을 뽑는다.' },
+    dual:       { n: '쌍권총', g: 'eq', ico: '🤠', x: 1, d: '내 앞에 놓는다. 한 턴에 「뱅!」을 2장까지 쓸 수 있다. 무기와 함께 쓸 수 있다.' },
+    vest:       { n: '방탄조끼', g: 'eq', ico: '🦺', x: 1, d: '내 앞에 놓는다. 다음에 받는 피해를 한 번 통째로 막고 버려진다.' }
   };
 
   // 80장 구성 (끗수+무늬). T = 10. S♠ H♥ D♦ C♣
@@ -472,7 +474,9 @@ try{
     carabine: 'AC',
     winchester: '8S',
     bag: '5C 6D',
-    acro: '4D 7C'
+    acro: '4D 7C',
+    dual: 'JD QC',
+    vest: '3C 9D'
   };
   var RANKV = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
   var RANKL = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J' };
@@ -483,7 +487,7 @@ try{
       CARDS.push({ id: CARDS.length, k: k, s: tok[1], r: RANKV[tok[0]] || +tok[0] });
     });
   });
-  if (CARDS.length !== 84) throw new Error('deck size ' + CARDS.length);
+  if (CARDS.length !== 88) throw new Error('deck size ' + CARDS.length);
 
   var CHARS = {
     bart:        { n: '바트 캐시디', hp: 4, d: '생명을 1 잃을 때마다 덱에서 카드 1장을 뽑는다.' },
@@ -570,10 +574,12 @@ try{
     if (pa.ch === 'rose') d--;
     return Math.max(1, d);
   }
-  function canBang(S, seat) {
+  // 한 턴에 쓸 수 있는 「뱅!」 수: 윌리·볼캐닉은 무제한, 쌍권총은 2장, 기본 1장
+  function bangLimit(S, seat) {
     var p = S.P[seat];
-    return S.bangs < 1 || p.ch === 'willy' || tabCard(p, 'volcanic') >= 0;
+    return p.ch === 'willy' || tabCard(p, 'volcanic') >= 0 ? Infinity : tabCard(p, 'dual') >= 0 ? 2 : 1;
   }
+  function canBang(S, seat) { return S.bangs < bangLimit(S, seat); }
   // 응수에 쓸 수 있는 손패. want = 'missed' | 'bang'
   function respCards(p, want) {
     return p.hand.filter(function (c) {
@@ -824,6 +830,12 @@ try{
       S.st.pop();
       var p = S.P[f.s];
       if (!p.alive) return true;
+      var vest = tabCard(p, 'vest');
+      if (vest >= 0) { // 방탄조끼: 피해 한 번을 통째로 막고 버려진다
+        rm(p.tab, vest); S.disc.push(vest);
+        log(S, 'dodge', p.name + ' 「방탄조끼」가 피해를 막고 망가졌습니다', { s: f.s, c: vest });
+        return true;
+      }
       p.hp -= f.n;
       if (f.by !== 'dynamite') log(S, 'hit', p.name + ' 생명 −' + f.n + ' (남은 생명 ' + Math.max(0, p.hp) + ')', { s: f.s });
       if (p.hp <= 0) {
@@ -935,7 +947,7 @@ try{
     }
     switch (k) {
       case 'bang':
-        if (!canBang(S, seat)) return no('이번 턴에는 「뱅!」을 이미 썼습니다');
+        if (!canBang(S, seat)) return no('이번 턴에 쓸 수 있는 「뱅!」을 다 썼습니다');
         var rg = range(p);
         ts = others.filter(function (t) { return dist(S, seat, t) <= rg; });
         if (!ts.length) return no('사거리(' + rg + ') 안에 상대가 없습니다');
@@ -961,7 +973,7 @@ try{
       case 'acro':
         if (p.hand.length < 3) return no('함께 버릴 다른 카드 2장이 필요합니다');
         return { ok: true, extra: 2 };
-      case 'dynamite': case 'barrel': case 'scope': case 'mustang': case 'bag':
+      case 'dynamite': case 'barrel': case 'scope': case 'mustang': case 'bag': case 'dual': case 'vest':
         if (tabCard(p, k) >= 0) return no('같은 카드가 이미 놓여 있습니다');
         return { ok: true };
       default:
@@ -1226,7 +1238,7 @@ try{
     KIND: KIND, CARDS: CARDS, CHARS: CHARS, ROLES: ROLES, ROLESET: ROLESET, MINP: MINP, MAXP: MAXP,
     SUITL: SUITL, RANKL: RANKL,
     newGame: newGame, chooseChar: chooseChar, act: act, run: run, pending: pending, playInfo: playInfo, legalActions: legalActions,
-    charHp: charHp, limit: limit, dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
+    charHp: charHp, limit: limit, bangLimit: bangLimit, dist: dist, range: range, canBang: canBang, respCards: respCards, aliveSeats: aliveSeats,
     tabCard: tabCard, weaponCard: weaponCard, kindOf: kindOf, cardName: cardName, cardFace: cardFace,
     winner: winner, setRng: setRng, rnd: rnd, shuffle: shuffle
   };
@@ -1246,7 +1258,7 @@ try{
   var BASE = {
     beer: 9, missed: 7, bang: 6, barrel: 8, mustang: 7, scope: 6, wellsfargo: 8, stagecoach: 7, gatling: 7,
     indians: 6, duel: 5, panic: 7, catbalou: 6, jail: 6, saloon: 4, store: 5, dynamite: 3,
-    volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6, bag: 7, acro: 5
+    volcanic: 4, schofield: 4, remington: 5, carabine: 5, winchester: 6, bag: 7, acro: 5, dual: 6, vest: 8
   };
 
   // 이 카드가 나에게 얼마나 쓸모 있는가
@@ -1323,7 +1335,7 @@ try{
     var first = function (ts, fz) { for (var j = 0; j < fz.length; j++) if (ts.indexOf(fz[j]) >= 0) return fz[j]; return null; };
     var sheriff = S.P.filter(function (q) { return q.role === 'sheriff'; })[0];
 
-    var eq = ['barrel', 'mustang', 'scope', 'bag'];
+    var eq = ['vest', 'barrel', 'mustang', 'scope', 'bag', 'dual'];
     for (i = 0; i < eq.length; i++) if ((c = of(eq[i])[0]) != null) return { a: 'play', c: c };
     var wps = hand.filter(function (x) { return K[kindOf(x)].g === 'wp'; }).sort(function (a, b) { return K[kindOf(b)].rng - K[kindOf(a)].rng; });
     if (wps.length && K[kindOf(wps[0])].rng > E.range(p)) return { a: 'play', c: wps[0] };
@@ -2070,8 +2082,8 @@ try{
             b = btn('취소', 'cancel', 'sm ghost') + btn('버리고 회복', 'sidok', 'pri sm', ui.pick.length !== 2);
           } else {
             var ex = Math.max(0, p.hand.length - E.limit(p));
-            var free = p.ch === 'willy' || E.tabCard(p, 'volcanic') >= 0;
-            t = '<b>내 턴입니다</b><small>뱅! ' + (free ? '제한 없음' : S.bangs + '/1') + ' · 사거리 ' + ctx.rng + '</small>';
+            var lim = E.bangLimit(S, me), free = lim === Infinity;
+            t = '<b>내 턴입니다</b><small>뱅! ' + (free ? '제한 없음' : S.bangs + '/' + lim) + ' · 사거리 ' + ctx.rng + '</small>';
             b = (p.ch === 'sid' && p.hp < p.max && p.hand.length >= 2 ? btn('능력', 'sid', 'sm') : '') + btn(ex ? '턴 종료 (' + ex + '장 버림)' : '턴 종료', 'end', 'pri sm');
           }
           break;
@@ -2119,7 +2131,7 @@ try{
     return { cls: cls, html: '<div class="p-t">' + t + '</div>' + (b ? '<div class="p-b">' + b + '</div>' : '') + (x ? '<div class="p-x">' + x + '</div>' : '') };
   }
   var ORDER = ['bang', 'missed', 'beer', 'saloon', 'gatling', 'indians', 'duel', 'panic', 'catbalou', 'stagecoach', 'wellsfargo', 'store', 'jail', 'dynamite',
-    'barrel', 'mustang', 'scope', 'bag', 'acro', 'volcanic', 'schofield', 'remington', 'carabine', 'winchester'];
+    'barrel', 'vest', 'mustang', 'scope', 'bag', 'dual', 'acro', 'volcanic', 'schofield', 'remington', 'carabine', 'winchester'];
   function handHTML(ctx) {
     if (ctx.me < 0) return '<p class="spect">관전 중입니다. 다른 사람의 손패는 보이지 않습니다.</p>';
     var p = S.P[ctx.me];
@@ -2294,7 +2306,7 @@ try{
       '<li>마지막 생명을 잃는 순간 손에 「맥주」가 있으면 자동으로 마십니다.</li></ul>' +
       '<h3>탈락과 보상</h3><ul><li>무법자를 쓰러뜨린 사람은 카드 3장을 받습니다.</li><li>보안관이 부관을 쓰러뜨리면 보안관의 카드를 전부 버립니다.</li><li>탈락자의 카드는 버린 더미로 갑니다.</li></ul>' +
       '<h3>3장 규칙에 맞춰 바뀐 캐릭터</h3><ul><li>킷 칼슨: 4장을 보고 3장을 가져갑니다.</li><li>제시 존스·페드로 라미레즈: 첫 장만 다른 곳에서, 나머지 2장은 덱에서.</li><li>블랙 잭: 두 번째 카드가 ♥·♦면 네 번째 장을 뽑습니다.</li></ul>' +
-      '<h3>확장판 (방장이 대기실에서 켭니다)</h3><ul><li>캐릭터 추가: 떡대 톰 — 능력 없음, 생명 5.</li><li>폴 리그레트 생명 3 → 4, 제시 존스 생명 4 → 3.</li><li>카드 추가: 「가방」 2장(손패 한도 +2), 「곡예」 2장(2장 버리고 3장 뽑기).</li><li>감옥 탈출에 실패해 턴을 건너뛸 때 카드 1장을 받습니다.</li></ul>' +
+      '<h3>확장판 (방장이 대기실에서 켭니다)</h3><ul><li>캐릭터 추가: 떡대 톰 — 능력 없음, 생명 5.</li><li>폴 리그레트 생명 3 → 4, 제시 존스 생명 4 → 3.</li><li>카드 추가: 「가방」 2장(손패 한도 +2), 「곡예」 2장(2장 버리고 3장 뽑기), 「쌍권총」 2장(뱅! 턴당 2장), 「방탄조끼」 2장(피해 한 번을 막고 버려짐).</li><li>감옥 탈출에 실패해 턴을 건너뛸 때 카드 1장을 받습니다.</li></ul>' +
       '<h3>카드</h3><div class="defs">' + cards + '</div>' +
       '<h3>캐릭터 16명</h3><div class="defs">' + chars + '</div>';
   }
