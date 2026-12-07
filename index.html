@@ -636,7 +636,7 @@ try{
     var chars = shuffle(Object.keys(CHARS).filter(function (k) { return exp ? k !== 'pedro' : !CHARS[k].x; })); // 확장판: 전용 캐릭터 추가, 페드로 라미레즈 제외
     var S = {
       gid: opts.gid || ('g' + Date.now().toString(36) + rnd(1e6).toString(36)),
-      v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick, exp: exp },
+      v: 0, phase: 'pick', opts: { draw: opts.draw || 3, pick: pick, exp: exp }, n: n,
       P: [], deck: shuffle(CARDS.filter(function (c) { return !KIND[c.k].off && (exp || !KIND[c.k].x); }).map(function (c) { return c.id; })), disc: [],
       turn: 0, tn: 1, bangs: 0, st: [], log: [], ln: 0, win: null, sus: []
     };
@@ -653,11 +653,13 @@ try{
   // 캐릭터 기본 생명. 확장판에서는 폴 리그레트 4(상향)
   function charHp(S, ch) { var x = S && S.opts && S.opts.exp; return x && ch === 'paul' ? 4 : CHARS[ch].hp; }
   function limit(p) { return p.hp + (tabCard(p, 'bag') >= 0 ? 2 : 0); } // 턴을 마칠 때의 손패 한도
-  function setChar(S, p, ch) { p.ch = ch; p.max = charHp(S, ch) + (p.role === 'sheriff' ? 1 : 0); p.hp = p.max; delete p.co; }
+  // 6인은 무법자 쏠림 보정으로 보안관 체력을 1 더 준다
+  function setChar(S, p, ch) { p.ch = ch; p.max = charHp(S, ch) + (p.role === 'sheriff' ? (S.n === 6 ? 2 : 1) : 0); p.hp = p.max; delete p.co; }
   function begin(S) {
     S.phase = 'play';
     S.P.forEach(function (p, i) { give(S, i, p.hp); });
     log(S, 'info', '게임 시작 — 보안관은 ' + S.P[S.turn].name + '. 턴마다 카드 ' + S.opts.draw + '장을 뽑습니다' + (S.opts.exp ? ' (확장판 규칙)' : ''));
+    if (S.n === 6) log(S, 'info', '6인 게임 — 보안관은 체력 1을 더 받고 시작합니다');
     S.st = [{ t: 'turn', s: S.turn, ph: 'dyn' }];
     log(S, 'turn', S.P[S.turn].name + '의 턴', { s: S.turn });
     run(S);
@@ -2334,7 +2336,7 @@ try{
     var chars = Object.keys(CH).map(function (k) { return '<div><b>' + CH[k].n + '</b> (생명 ' + CH[k].hp + ')' + (CH[k].x ? ' <i>(확장판)</i>' : '') + ' — ' + CH[k].d + '</div>'; }).join('');
     return '<h2>규칙 한눈에</h2>' +
       '<h3>목표 — 역할마다 다릅니다</h3><ul>' +
-      '<li><b>보안관</b> (공개, 생명 +1, 첫 턴): 무법자와 배신자를 모두 쓰러뜨리면 승리.</li>' +
+      '<li><b>보안관</b> (공개, 생명 +1 · 6인은 +2, 첫 턴): 무법자와 배신자를 모두 쓰러뜨리면 승리.</li>' +
       '<li><b>부관</b>: 보안관 편. 보안관이 이기면 함께 승리.</li>' +
       '<li><b>무법자</b>: 보안관을 쓰러뜨리면 승리.</li>' +
       '<li><b>배신자</b>: 다른 사람이 모두 쓰러진 뒤 보안관과 1:1로 이겨야 승리.</li></ul>' +
