@@ -1295,6 +1295,7 @@ try{
     var lawFoes = pool.length ? (pool.length - count('deputy')) / pool.length : 0; // 숨은 사람 중 보안관의 적 비율
     var pals = pool.length ? count('outlaw') / pool.length : 0;                     // 숨은 사람 중 무법자 비율
     if (S.tn > 60) loose = true; // 판이 늘어지면 과감해진다
+    var deadOutlaws = S.P.filter(function (x) { return !x.alive && x.role === 'outlaw'; }).length;
     var score = {};
     al.forEach(function (i) {
       var q = S.P[i], sus = S.sus[i], s = 0;
@@ -1302,7 +1303,7 @@ try{
         case 'outlaw':
           if (i === sheriff) s = 100;
           else if (pals === 0) s = 3;
-          else s = sus >= 2 ? (loose && pals < 0.5 ? 0.5 : -5) : 3 - sus * 0.2;
+          else s = sus > 0 ? -5 : 3 - sus * 0.2; // 보안관을 공격한 적 있는 사람은 동료 무법자로 보고 건드리지 않는다
           break;
         case 'sheriff': case 'deputy':
           if (i === sheriff) s = -100;
@@ -1311,21 +1312,24 @@ try{
           else s = (loose && lawFoes >= 0.5) ? 1 + sus * 0.01 : -1;
           break;
         default: // 배신자: 보안관은 맨 마지막
-          s = i === sheriff ? (al.length === 1 ? 100 : -100) : 5 + Math.max(-3, Math.min(3, sus)) + q.hp * 0.1;
+          // 무법자가 아직 하나도 안 죽었으면 무법자(보안관을 공격한 사람)부터, 하나라도 죽은 뒤에는 부관(보안관을 돕는 사람)부터
+          var c3 = Math.max(-3, Math.min(3, sus)), deputyFirst = deadOutlaws >= 1 && count('deputy') > 0;
+          s = i === sheriff ? (al.length === 1 ? 100 : -100) : 5 + (deputyFirst ? -c3 : c3) + q.hp * 0.1;
       }
       score[i] = s;
     });
     return al.filter(function (i) { return score[i] > 0; }).sort(function (a, b) { return score[b] - score[a]; });
   }
 
-  function pickFrom(S, t) { // 강탈·캣 벌루로 노릴 카드: 놓인 카드 중 값진 것, 없으면 손패
+  function pickFrom(S, t) { // 강탈·캣 벌루로 노릴 카드: 놓인 카드 중 값진 것, 없으면 손패. 감옥·다이너마이트는 적에게 해로운 카드라 건드리지 않는다
     var q = S.P[t], best = null, bv = -1;
     q.tab.forEach(function (c) {
-      var k = kindOf(c), v = k === 'jail' || k === 'dynamite' ? 0 : (BASE[k] || 4);
+      var k = kindOf(c); if (k === 'jail' || k === 'dynamite') return;
+      var v = BASE[k] || 4;
       if (v > bv) { bv = v; best = c; }
     });
     if (best != null && (bv >= 6 || !q.hand.length)) return best;
-    return q.hand.length ? 'h' : best;
+    return q.hand.length ? 'h' : best; // 가져올 게 없으면 null
   }
 
   function playTurn(S, seat) {
@@ -1354,8 +1358,9 @@ try{
     var fz = foes(S, seat, hand.length > E.limit(p));
     if (fz.length) {
       if ((c = of('jail')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t };
-      if ((c = of('panic')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
-      if ((c = of('catbalou')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
+      var loot = fz.filter(function (x) { return pickFrom(S, x) != null; }); // 빼앗거나 버리게 할 만한 카드가 있는 적만
+      if ((c = of('panic')[0]) != null && (t = first(info[c].targets, loot)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
+      if ((c = of('catbalou')[0]) != null && (t = first(info[c].targets, loot)) != null) return { a: 'play', c: c, t: t, x: pickFrom(S, t) };
       var riskSheriff = p.role !== 'outlaw' && p.role !== 'sheriff' && sheriff.alive && sheriff.hp <= 1 && E.aliveSeats(S).length > 2;
       if (!riskSheriff) {
         if ((c = of('gatling')[0]) != null) return { a: 'play', c: c };
