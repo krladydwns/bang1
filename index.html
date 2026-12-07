@@ -1284,6 +1284,20 @@ try{
     return pool;
   }
 
+  // 배신자의 저울질: 양쪽이 서로 닳다가 보안관과 1:1이 되어야 이기므로, 지금 밀리는 편을 돕는다.
+  //  'save' = 보안관이 위험(생명 2 이하이거나 무법자 수가 보안관 편보다 많음) → 무법자를 적극 공격
+  //  'cut'  = 보안관 편이 우세 → 부관을 적극 공격
+  //  'wait' = 팽팽함 → 카드를 아끼며 막타만 노린다
+  function renMode(S, seat) {
+    var pool = hiddenRoles(S, seat), o = 0, d = 0, sh = null;
+    pool.forEach(function (r) { if (r === 'outlaw') o++; else if (r === 'deputy') d++; });
+    S.P.forEach(function (p) { if (p.role === 'sheriff') sh = p; });
+    if (o === 0) return 'cut';
+    if (sh.hp <= 2 || o > d + 1) return 'save';
+    if (d > 0 && o < d + 1 && sh.hp >= 3) return 'cut';
+    return 'wait';
+  }
+
   // 공격 대상 후보를 우선순위 순으로. loose = 카드가 남아돌 때는 기준을 느슨하게
   function foes(S, seat, loose) {
     var me = S.P[seat];
@@ -1314,7 +1328,8 @@ try{
         default: // 배신자: 보안관은 맨 마지막
           // 무법자가 아직 하나도 안 죽었으면 무법자(보안관을 공격한 사람)부터, 하나라도 죽은 뒤에는 부관(보안관을 돕는 사람)부터
           var c3 = Math.max(-3, Math.min(3, sus)), deputyFirst = deadOutlaws >= 1 && count('deputy') > 0;
-          s = i === sheriff ? (al.length === 1 ? 100 : -100) : 5 + (deputyFirst ? -c3 : c3) + q.hp * 0.1;
+          var mode = renMode(S, seat);
+          s = i === sheriff ? (al.length === 1 ? 100 : -100) : 5 + (mode === 'save' ? c3 : mode === 'cut' ? -c3 : deputyFirst ? -c3 : c3) + (mode === 'wait' ? q.hp * 0.1 : -q.hp * 0.1);
       }
       score[i] = s;
     });
@@ -1353,12 +1368,13 @@ try{
       if ((c = of('beer')[0]) != null) return { a: 'play', c: c };
       if ((c = of('saloon')[0]) != null) return { a: 'play', c: c };
     }
+    if (p.role === 'renegade' && sheriff.alive && sheriff.hp <= 2 && sheriff.hp < sheriff.max && E.aliveSeats(S).length > 2 && (c = of('saloon')[0]) != null) return { a: 'play', c: c }; // 보안관이 쓰러지면 배신자도 진다
     if ((c = of('dynamite')[0]) != null && p.hp >= 3 && E.rnd(2)) return { a: 'play', c: c };
 
     var fz = foes(S, seat, hand.length > E.limit(p));
     // 배신자: 카드를 아끼며 버틴다. 공격 카드는 ① 막타(생명 1인 상대)일 때 ② 어차피 버려야 할 만큼 손패가 넘칠 때 ③ 3명 이하로 줄었을 때만 쓴다.
     // 강탈(카드 벌이)·감옥·장비·드로우는 평소대로 쓴다.
-    var hoard = p.role === 'renegade' && E.aliveSeats(S).length > 3 && hand.length <= E.limit(p);
+    var hoard = p.role === 'renegade' && E.aliveSeats(S).length > 3 && hand.length <= E.limit(p) && renMode(S, seat) === 'wait';
     var shots = hoard ? fz.filter(function (x) { return S.P[x].hp <= 1; }) : fz;
     if (fz.length) {
       if ((c = of('jail')[0]) != null && (t = first(info[c].targets, fz)) != null) return { a: 'play', c: c, t: t };
