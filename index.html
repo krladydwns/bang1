@@ -309,6 +309,18 @@ button.pk:active{transform:translateY(1px)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* 채팅 */
+.chatb{position:relative}
+.chatb .badge{display:none;position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e2553f;color:#fff;font:700 11px/17px var(--f-body);font-style:normal;text-align:center}
+.chatb .badge.on{display:block}
+.chatsheet{max-height:100%}
+.msgs{flex:1 1 auto;min-height:120px;max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.msgs p{font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.msgs p b{color:var(--brass);font-weight:600;margin-right:4px}
+.msgs p.mine b{color:var(--mint)}
+.msgs p.mute{color:var(--sage);font-size:13px}
+.bar>*{white-space:nowrap;flex:none}.bar .sp{flex:1 1 0}
+
 </style>
 </head>
 <body>
@@ -1497,6 +1509,7 @@ try{
   var S = null;         // 게임 상태 (없으면 대기실)
   var meta = null;      // {h: 방장 pid, hn: 방장 이름, bots: 봇 수}
   var pres = {};        // pid → {n, on, t}
+  var chat = [], unread = 0; // 채팅(방에 있는 동안만 보인다. 서버에 남기지 않는다)
   var seen = null, everUp = false, netErr = 0, blocked = false; // blocked = 이 화면에서 외부 연결 자체가 금지됨(앱 안 미리보기 등)
   var healT = 0, syncT = 0, botT = 0, toastT = 0;
   var ui = { sel: null, mode: null, pick: [], sheet: null };
@@ -1723,6 +1736,14 @@ try{
       if (d.from !== my.pid) { announce(); if (isHost()) pubMeta(); if (S) healSoon(); }
       return;
     }
+    if (t === 'c') { // 채팅
+      if (typeof d.m !== 'string' || !d.m) return;
+      var cm = { n: String(d.n || '?').slice(0, 10), m: d.m.slice(0, 200), pid: String(d.pid || '') };
+      chat.push(cm); if (chat.length > 100) chat.shift();
+      if (ui.sheet && ui.sheet.name === 'chat') renderChat();
+      else if (cm.pid !== my.pid) { unread++; toast('💬 ' + cm.n + ': ' + (cm.m.length > 40 ? cm.m.slice(0, 40) + '…' : cm.m)); Sfx.play('tap'); chatBadge(); }
+      return;
+    }
     if (t === 's') { onState(d); return; }
     if (t.slice(0, 2) === 'p/') {
       var pid = t.slice(2);
@@ -1779,7 +1800,7 @@ try{
     if (creator) LS.set('host.' + r.id, '1');
     var jt = +LS.get('jt.' + r.id);
     if (jt) room.joinT = jt; else LS.set('jt.' + r.id, String(room.joinT));
-    S = null; pres = {}; seen = null; everUp = LS.get('up.' + r.id) === '1'; netErr = 0; invite = null;
+    S = null; pres = {}; chat = []; unread = 0; seen = null; everUp = LS.get('up.' + r.id) === '1'; netErr = 0; invite = null;
     meta = room.creator ? { h: my.pid, hn: my.name, bots: +(LS.get('bots.' + r.id) || 0), exp: LS.get('exp') === '1' ? 1 : 0 } : null;
     resetUi(); shown = { intro: '', over: '' };
     LS.prune(r.id);
@@ -1819,7 +1840,7 @@ try{
     clearTimeout(botT); clearTimeout(healT); clearTimeout(syncT);
     if (net) { net.close(); net = null; }
     invite = room && !room.local ? room.code : null;
-    room = null; S = null; meta = null; pres = {}; resetUi();
+    room = null; S = null; meta = null; pres = {}; chat = []; unread = 0; resetUi();
     setHash('');
     render();
   }
@@ -1869,7 +1890,7 @@ try{
     if (!ensureName()) return;
     if (net) { net.close(); net = null; }
     room = { id: 'local', code: '', local: true, creator: true };
-    S = null; meta = null; pres = {}; resetUi(); shown = { intro: '', over: '' };
+    S = null; meta = null; pres = {}; chat = []; unread = 0; resetUi(); shown = { intro: '', over: '' };
     var seats = [{ id: my.pid, name: my.name, bot: false }];
     for (var i = 1; i < soloN; i++) seats.push({ id: 'bot' + i, name: BOTN[(i - 1) % BOTN.length], bot: true });
     launch(seats, soloExp);
@@ -2059,7 +2080,7 @@ try{
     $('lobby').innerHTML =
       '<div class="lob-h"><small>방 코드</small><span class="code">' + (opening ? '······' : esc(room.code)) + '</span></div>' +
       btn(!opening ? '초대 링크 보내기' : (blocked || typeof Paho === 'undefined') ? '여기서는 온라인 대전 불가' : '방을 여는 중…', 'share', 'pri', opening) + netLine() +
-      '<ul class="plist">' + rows + '</ul>' + ctl +
+      '<ul class="plist">' + rows + '</ul>' + ctl + (opening ? '' : chatBtn('btn')) +
       '<div class="foot"><button class="link" data-act="help">규칙 보기</button><button class="link" data-act="leave">방 나가기</button></div>';
   }
 
@@ -2072,7 +2093,7 @@ try{
       if (p.co) {
         h += '<p class="note">둘 중 한 명을 고르세요. 다른 사람에게는 모두 고른 뒤에 공개됩니다.</p>';
         h += p.co.map(function (c) {
-          return '<button class="pk" data-act="pickch:' + c + '"><b>' + CH[c].n + '</b><span class="pk-hp">생명 ' + (E.charHp(S, c) + (p.role === 'sheriff' ? 1 : 0)) + '</span><span class="pk-d">' + CH[c].d + '</span></button>';
+          return '<button class="pk" data-act="pickch:' + c + '"><b>' + CH[c].n + '</b><span class="pk-hp">생명 ' + (E.charHp(S, c) + (p.role === 'sheriff' ? (S.n === 6 ? 2 : 1) : 0)) + '</span><span class="pk-d">' + CH[c].d + '</span></button>';
         }).join('');
       } else h += '<div class="pk on"><b>' + CH[p.ch].n + '</b><span class="pk-hp">생명 ' + p.max + '</span><span class="pk-d">' + CH[p.ch].d + '</span></div><p class="note">골랐습니다. 다른 사람을 기다리는 중…</p>';
     } else h += '<p class="note">관전 중입니다. 모두 캐릭터를 고르면 게임이 시작됩니다.</p>';
@@ -2081,7 +2102,7 @@ try{
         (q.role === 'sheriff' ? '<span class="tag host">보안관</span>' : '') + '<span class="tag">' + (q.ch ? '선택 완료' : (isOn(q) ? '고르는 중' : '끊김')) + '</span></li>';
     }).join('') + '</ul><p class="note">' + done + '/' + S.P.length + '명 선택</p>';
     if (isHost() && done < S.P.length) h += btn('안 고른 사람은 무작위로 정하고 시작', 'pickrest');
-    h += '<div class="foot"><button class="link" data-act="help">규칙·캐릭터 보기</button><button class="link" data-act="leave">' + (room.local ? '연습 끝내기' : '방 나가기') + '</button></div>';
+    h += '<div class="foot">' + (room.local ? '' : chatBtn('link')) + '<button class="link" data-act="help">규칙·캐릭터 보기</button><button class="link" data-act="leave">' + (room.local ? '연습 끝내기' : '방 나가기') + '</button></div>';
     $('lobby').innerHTML = h;
   }
 
@@ -2241,7 +2262,7 @@ try{
     else for (k = 0; k < n; k++) order.push(k);
     var pos = tilePos(order.length);
     $('bar').innerHTML = (room.local ? '<span class="room">연습</span>' : '<button class="room" data-act="share">' + esc(room.code) + '</button><span class="dot ' + (net && net.up ? 'on' : '') + '"></span>') +
-      '<span>' + S.tn + '턴</span><span class="sp"></span>' + (S.phase === 'play' && me >= 0 ? '<button class="ib" data-act="pause">' + (S.paused ? '계속' : '멈춤') + '</button>' : '') + '<button class="ib" data-act="log">기록</button><button class="ib" data-act="help">규칙</button><button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
+      '<span>' + S.tn + '턴</span><span class="sp"></span>' + (S.phase === 'play' && me >= 0 ? '<button class="ib" data-act="pause">' + (S.paused ? '계속' : '멈춤') + '</button>' : '') + (room.local ? '' : chatBtn('ib')) + '<button class="ib" data-act="log">기록</button>' + (room.local ? '<button class="ib" data-act="help">규칙</button>' : '') + '<button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
     $('opps').className = 'opps' + (order.length <= 4 ? ' roomy' : '');
     $('opps').innerHTML = order.map(function (i, j) { return tileHTML(i, pos[j], ctx); }).join('');
     $('mid').innerHTML = midHTML(ctx);
@@ -2289,8 +2310,27 @@ try{
   }
 
   // ───────────────────────── 시트 ─────────────────────────
+  // ── 채팅 ──
+  function chatBtn(cls) { return '<button class="' + cls + ' chatb" data-act="chat">채팅<i class="badge' + (unread ? ' on' : '') + '">' + (unread > 9 ? '9+' : unread) + '</i></button>'; }
+  function chatBadge() { var bs = document.querySelectorAll('.chatb .badge'); for (var i = 0; i < bs.length; i++) { bs[i].textContent = unread > 9 ? '9+' : unread; bs[i].classList.toggle('on', unread > 0); } }
+  function renderChat() {
+    var el = $('msgs'); if (!el) return;
+    el.innerHTML = chat.length ? chat.map(function (c) { return '<p' + (c.pid === my.pid ? ' class="mine"' : '') + '><b>' + esc(c.n) + '</b> ' + esc(c.m) + '</p>'; }).join('') : '<p class="mute">아직 메시지가 없습니다. 방에 있는 모두(관전자 포함)에게 보입니다.</p>';
+    el.scrollTop = el.scrollHeight;
+  }
+  function say() {
+    var el = $('say'), m = el ? el.value.trim() : ''; if (!m) return;
+    if (net && net.pub('c', { n: my.name, m: m.slice(0, 200), pid: my.pid })) { el.value = ''; el.focus(); } else toast('연결이 끊겨 보내지 못했습니다');
+  }
+  // 휴대폰 자판이 올라오면 채팅 창을 자판 위로 올린다
+  function fitKb() {
+    var sc = $('scrim'), vv = window.visualViewport, on = vv && ui.sheet && ui.sheet.name === 'chat';
+    sc.style.top = on ? vv.offsetTop + 'px' : ''; sc.style.bottom = on ? 'auto' : ''; sc.style.height = on ? vv.height + 'px' : '';
+    if (on) { var el = $('msgs'); if (el) el.scrollTop = el.scrollHeight; }
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitKb); window.visualViewport.addEventListener('scroll', fitKb); }
   function openSheet(name, data) { ui.sheet = { name: name, d: data || {} }; renderSheet(true); }
-  function closeSheet() { ui.sheet = null; renderSheet(true); }
+  function closeSheet() { ui.sheet = null; renderSheet(true); fitKb(); }
   var sheetKey = '';
   function renderSheet(force) {
     var sc = $('scrim'), sh = ui.sheet;
@@ -2304,12 +2344,15 @@ try{
       case 'log':
         html = close + '<h2>기록</h2><div class="loglist">' + (S.log || []).map(function (l) { return '<span class="k-' + l.k + '">' + esc(l.m) + '</span>'; }).join('') + '</div>';
         break;
+      case 'chat':
+        html = close + '<h2>채팅</h2><div class="msgs" id="msgs"></div><div class="share"><input id="say" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="메시지"><button class="btn pri sm" data-act="say">보내기</button></div>';
+        break;
       case 'intro': html = introHTML(); break;
       case 'over': html = overHTML(); break;
       case 'player': html = close + playerHTML(sh.d.i); break;
       case 'pick': html = close + pickHTML(sh.d.t); break;
       case 'menu':
-        html = close + '<h2>메뉴</h2>' + btn(Sfx.bgmOn() ? '배경음악 끄기' : '배경음악 켜기', 'bgm') + btn(Sfx.muted() ? '효과음 켜기' : '효과음 끄기', 'sound') + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
+        html = close + '<h2>메뉴</h2>' + btn('규칙 보기', 'help') + btn(Sfx.bgmOn() ? '배경음악 끄기' : '배경음악 켜기', 'bgm') + btn(Sfx.muted() ? '효과음 켜기' : '효과음 끄기', 'sound') + (room.local ? '' : btn('초대 링크 보내기', 'share')) +
           (S && S.P && (room.local || isHost()) ? btn('이 판을 접고 새 판 시작', 'rematch') : '') +
           (!room.local && isHost() ? btn('대기실로 돌아가기 (인원 바꾸기)', 'tolobby') : '') + btn(room.local ? '연습 끝내기' : '방 나가기', 'leave', 'red');
         break;
@@ -2320,6 +2363,8 @@ try{
     }
     $('sheet').innerHTML = html;
     sc.classList.add('on');
+    $('sheet').classList.toggle('chatsheet', sh.name === 'chat');
+    if (sh.name === 'chat') { unread = 0; chatBadge(); renderChat(); fitKb(); $('toast').classList.remove('on'); }
     if (force) $('sheet').scrollTop = sh.name === 'log' ? 1e6 : 0;
   }
   function introHTML() {
@@ -2423,6 +2468,8 @@ try{
       case 'over': openSheet('over'); break;
       case 'meinfo': openSheet('player', { i: me }); break;
       case 'close': closeSheet(); break;
+      case 'chat': openSheet('chat'); break;
+      case 'say': say(); break;
       case 'share': share(); break;
       case 'copy':
         var inp = $('shareUrl');
@@ -2508,6 +2555,7 @@ try{
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && ev.target && ev.target.id === 'code') onAct('joinCode');
+    if (ev.key === 'Enter' && !ev.isComposing && ev.target && ev.target.id === 'say') { ev.preventDefault(); say(); }
     if (ev.key === 'Escape' && ui.sheet && ui.sheet.name !== 'intro') closeSheet();
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.getAttribute && ev.target.getAttribute('role') === 'button') { ev.preventDefault(); ev.target.click(); }
   });
