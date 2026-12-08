@@ -321,6 +321,17 @@ button.pk:active{transform:translateY(1px)}
 .msgs p.mute{color:var(--sage);font-size:13px}
 .bar>*{white-space:nowrap;flex:none}.bar .sp{flex:1 1 0}
 
+/* 음성 대화 */
+.vrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.vchip{font-size:13px;padding:4px 9px;border-radius:99px;border:1px solid var(--line);color:var(--bone);white-space:nowrap}
+.vchip.me{border-color:var(--mint)}
+.vchip.wait{opacity:.55}
+.micslot{display:contents}
+.bar .micb{padding:0 8px;font-size:15px}
+.bar .micb.live{border-color:var(--mint)}
+.bar{gap:5px}.bar .ib{padding:0 8px}.bar .room{letter-spacing:.8px}
+
 </style>
 </head>
 <body>
@@ -1623,12 +1634,14 @@ try{
       var bin = ''; for (var j = 0; j < b.length; j++) bin += String.fromCharCode(b[j]);
       return 'data:audio/wav;base64,' + btoa(bin);
     }
-    var wakeT = 0, stuck = false;
+    var wakeT = 0, stuck = false, voiceOn = false;
+    function sess() { try { if (navigator.audioSession) { var want = voiceOn ? 'play-and-record' : 'playback'; if (navigator.audioSession.type !== want) navigator.audioSession.type = want; return true; } } catch (e) {} return false; }
     function wake() {
+      if (voiceOn) sess();
       if (muted && !bgm) return;
       try {
-        if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; }
-        else if (IOS) {
+        if (sess()) {}
+        else if (IOS && !voiceOn) {
           if (!hush) { hush = new Audio(silentWav()); hush.loop = true; hush.setAttribute('playsinline', ''); hush.preload = 'auto'; }
           if (hush.paused) { var hp = hush.play(); if (hp && hp.catch) hp.catch(function () {}); }
         }
@@ -1646,6 +1659,7 @@ try{
     ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, wake, true); });
     window.addEventListener('pageshow', function () { if (ctx && (bgm || !muted)) raw(); });
     return {
+      voice: function (v) { voiceOn = !!v; sess(); if (v && hush) hush.pause(); },
       music: music, bgmOn: function () { return bgm; },
       toggleBgm: function () { bgm = !bgm; LS.set('bgm', bgm ? '1' : '0'); music(); return bgm; },
       play: function (name, at) { if (S[name]) S[name](at); },
@@ -1733,9 +1747,10 @@ try{
     if (!room || !d || typeof d !== 'object') return;
     if (t === 'm') { if (!room.creator) { meta = d; render(); } return; } // 방을 만든 사람은 자기 설정이 기준
     if (t === 'q') { // 새로 들어온 사람의 "지금 상황 알려줘": 보관 기능이 약한 서버에서도 맞춰지도록 각자 다시 알린다
-      if (d.from !== my.pid) { announce(); if (isHost()) pubMeta(); if (S) healSoon(); }
+      if (d.from !== my.pid) { announce(); if (isHost()) pubMeta(); if (S) healSoon(); Voice.tell(); }
       return;
     }
+    if (t === 'v') { Voice.sig(d); return; }
     if (t === 'c') { // 채팅
       if (typeof d.m !== 'string' || !d.m) return;
       var cm = { n: String(d.n || '?').slice(0, 10), m: d.m.slice(0, 200), pid: String(d.pid || '') };
@@ -1750,6 +1765,7 @@ try{
       if (d.off) {
         if (pid === my.pid && net && net.up) { announce(); return; } // 예전 연결의 끊김 알림이 늦게 온 것
         pres[pid] = { n: (pres[pid] && pres[pid].n) || d.n || '', on: 0, t: (pres[pid] && pres[pid].t) || 0 };
+        Voice.gone(pid);
       } else pres[pid] = { n: String(d.n || '').slice(0, 10), on: 1, t: +d.t || 0 };
       render();
     }
@@ -1817,7 +1833,7 @@ try{
         everUp = true; netErr = 0; LS.set('up.' + room.id, '1');
         announce();
         if (isHost()) { meta.hn = my.name; pubMeta(); }
-        net.pub('q', { from: my.pid });
+        net.pub('q', { from: my.pid }); Voice.tell();
         seen = null; clearTimeout(syncT);
         syncT = setTimeout(function () { if (S && net && net.up && (!seen || newer(S, seen))) net.pub('s', S, true); }, 1500);
         render();
@@ -1838,6 +1854,7 @@ try{
   }
   function leave() {
     clearTimeout(botT); clearTimeout(healT); clearTimeout(syncT);
+    Voice.leave(); Voice.reset();
     if (net) { net.close(); net = null; }
     invite = room && !room.local ? room.code : null;
     room = null; S = null; meta = null; pres = {}; chat = []; unread = 0; resetUi();
@@ -2262,7 +2279,7 @@ try{
     else for (k = 0; k < n; k++) order.push(k);
     var pos = tilePos(order.length);
     $('bar').innerHTML = (room.local ? '<span class="room">연습</span>' : '<button class="room" data-act="share">' + esc(room.code) + '</button><span class="dot ' + (net && net.up ? 'on' : '') + '"></span>') +
-      '<span>' + S.tn + '턴</span><span class="sp"></span>' + (S.phase === 'play' && me >= 0 ? '<button class="ib" data-act="pause">' + (S.paused ? '계속' : '멈춤') + '</button>' : '') + (room.local ? '' : chatBtn('ib')) + '<button class="ib" data-act="log">기록</button>' + (room.local ? '<button class="ib" data-act="help">규칙</button>' : '') + '<button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
+      '<span>' + S.tn + '턴</span><span class="sp"></span>' + (S.phase === 'play' && me >= 0 ? '<button class="ib" data-act="pause">' + (S.paused ? '계속' : '멈춤') + '</button>' : '') + (room.local ? '' : '<span class="micslot">' + Voice.barBtn() + '</span>' + chatBtn('ib')) + '<button class="ib" data-act="log">기록</button>' + (room.local ? '<button class="ib" data-act="help">규칙</button>' : '') + '<button class="ib" data-act="menu" aria-label="메뉴">⋯</button>';
     $('opps').className = 'opps' + (order.length <= 4 ? ' roomy' : '');
     $('opps').innerHTML = order.map(function (i, j) { return tileHTML(i, pos[j], ctx); }).join('');
     $('mid').innerHTML = midHTML(ctx);
@@ -2310,6 +2327,117 @@ try{
   }
 
   // ───────────────────────── 시트 ─────────────────────────
+  // ── 음성 대화 ── 기기끼리 직접 연결(WebRTC). 연결에 필요한 신호만 방의 'v' 주제로 주고받는다.
+  var Voice = (function () {
+    var on = false, mic = false, busy = false, stream = null, peers = {}, known = {};
+    var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+    function sig(to, k, d) { if (net) net.pub('v', { f: my.pid, n: my.name, to: to || '', k: k, d: d || null, mic: mic }); }
+    function drop(pid) {
+      var P = peers[pid]; if (!P) return; delete peers[pid];
+      try { P.pc.onicecandidate = P.pc.ontrack = P.pc.onconnectionstatechange = null; P.pc.close(); } catch (e) {}
+      if (P.au) { try { P.au.pause(); P.au.srcObject = null; } catch (e) {} }
+    }
+    function mk(pid, caller) {
+      var pc = new RTCPeerConnection({ iceServers: ICE }), P = peers[pid] = { pc: pc, q: [], rd: false, sid: '', au: null };
+      if (stream) stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+      else if (caller) pc.addTransceiver('audio', { direction: 'recvonly' }); // 마이크 없이 듣기만
+      pc.onicecandidate = function (e) { if (e.candidate && peers[pid] === P) sig(pid, 'ice', { sid: P.sid, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
+      pc.ontrack = function (e) {
+        var au = P.au || (P.au = new Audio()); au.autoplay = true; au.setAttribute('playsinline', '');
+        au.srcObject = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+        var pr = au.play(); if (pr && pr.catch) pr.catch(function () {});
+      };
+      pc.onconnectionstatechange = function () {
+        if (peers[pid] !== P) return;
+        if (pc.connectionState === 'failed') { drop(pid); setTimeout(function () { if (on && !peers[pid] && known[pid]) link(pid); }, 1500); }
+        refresh();
+      };
+      return P;
+    }
+    function offer(pid) {
+      drop(pid);
+      var P = mk(pid, true); P.sid = rid(6);
+      P.pc.createOffer().then(function (o) { return P.pc.setLocalDescription(o); })
+        .then(function () { if (peers[pid] === P) sig(pid, 'offer', { sid: P.sid, sdp: P.pc.localDescription.sdp }); }).catch(function () { if (peers[pid] === P) drop(pid); });
+    }
+    function link(pid) { if (my.pid < pid) offer(pid); else sig(pid, 'hi'); } // 둘 중 번호가 앞선 쪽이 건다(동시에 걸어 엉키지 않게)
+    function flush(P) { P.rd = true; P.q.splice(0).forEach(function (c) { P.pc.addIceCandidate(c).catch(function () {}); }); }
+    function onSig(d) {
+      if (!d || !d.f || d.f === my.pid || !window.RTCPeerConnection) return;
+      var f = String(d.f), P;
+      if (d.k === 'bye') { drop(f); delete known[f]; refresh(); return; }
+      known[f] = { n: String(d.n || '').slice(0, 10), mic: !!d.mic };
+      if (!on || busy || (d.to && d.to !== my.pid)) { refresh(); return; }
+      switch (d.k) {
+        case 'hello': drop(f); link(f); break;
+        case 'hi': if (d.to && my.pid < f) offer(f); break;
+        case 'st': if (!peers[f]) link(f); break;
+        case 'offer':
+          if (!d.to || !d.d) break;
+          drop(f); P = mk(f, false); P.sid = String(d.d.sid);
+          (function (P) {
+            P.pc.setRemoteDescription({ type: 'offer', sdp: d.d.sdp }).then(function () { flush(P); return P.pc.createAnswer(); })
+              .then(function (a) { return P.pc.setLocalDescription(a); })
+              .then(function () { if (peers[f] === P) sig(f, 'answer', { sid: P.sid, sdp: P.pc.localDescription.sdp }); }).catch(function () { if (peers[f] === P) drop(f); });
+          })(P);
+          break;
+        case 'answer':
+          P = peers[f]; if (!P || !d.d || P.sid !== d.d.sid || P.pc.signalingState !== 'have-local-offer') break;
+          (function (P) { P.pc.setRemoteDescription({ type: 'answer', sdp: d.d.sdp }).then(function () { flush(P); }).catch(function () {}); })(P);
+          break;
+        case 'ice':
+          P = peers[f]; if (!P || !d.d || P.sid !== d.d.sid) break;
+          if (P.rd) P.pc.addIceCandidate(d.d.c).catch(function () {}); else P.q.push(d.d.c);
+          break;
+      }
+      refresh();
+    }
+    function join() {
+      if (on || !net) return;
+      if (!window.RTCPeerConnection) { toast('이 브라우저에서는 음성 대화가 안 됩니다. 사파리나 크롬으로 열어 주세요'); return; }
+      on = true; busy = true; mic = false; Sfx.voice(true); refresh();
+      var md = navigator.mediaDevices, pr = md && md.getUserMedia ? md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) : Promise.reject(new Error('nomic'));
+      pr.then(function (st) { if (!on) { st.getTracks().forEach(function (t) { t.stop(); }); return; } stream = st; mic = true; },
+        function () { if (on) toast('마이크를 쓸 수 없어 듣기만 합니다 (브라우저 마이크 권한을 확인하세요)'); })
+        .then(function () { busy = false; if (!on) return; sig('', 'hello'); refresh(); });
+    }
+    function leave(quiet) {
+      if (!on) return;
+      if (!quiet) sig('', 'bye');
+      Object.keys(peers).forEach(drop);
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      on = false; busy = false; mic = false; Sfx.voice(false); refresh();
+    }
+    function toggleMic() {
+      if (!on || busy) return;
+      if (!stream) { leave(); join(); return; } // 듣기만 하던 사람: 권한을 다시 묻고 새로 연결
+      mic = !mic; stream.getTracks().forEach(function (t) { t.enabled = mic; });
+      sig('', 'st'); refresh();
+    }
+    function members() { // [{id, n, mic, me, ok}]
+      var out = on ? [{ id: my.pid, n: my.name, mic: mic, me: true, ok: true }] : [];
+      Object.keys(known).forEach(function (pid) { var P = peers[pid]; out.push({ id: pid, n: known[pid].n || '?', mic: known[pid].mic, ok: !on || !!(P && P.pc.connectionState === 'connected') }); });
+      return out;
+    }
+    function html() {
+      if (!room || room.local) return '';
+      var ms = members(), chips = ms.map(function (m) { return '<span class="vchip' + (m.ok ? '' : ' wait') + (m.me ? ' me' : '') + '">' + (m.mic ? '🎤' : '🔇') + ' ' + esc(m.n) + (m.ok ? '' : ' …') + '</span>'; }).join('');
+      if (!on) return '<div class="vrow"><button class="btn sm" data-act="vjoin">🎧 음성 대화 참가</button>' + (chips ? '<div class="vchips">' + chips + '</div>' : '<span class="note">마이크로 말하면서 게임할 수 있어요</span>') + '</div>';
+      return '<div class="vrow"><button class="btn sm ' + (mic ? 'pri' : '') + '" data-act="mic"' + (busy ? ' disabled' : '') + '>' + (busy ? '연결 중…' : !stream ? '🎤 마이크 쓰기' : mic ? '🎤 마이크 끄기' : '🔇 마이크 켜기') + '</button><button class="btn sm" data-act="vleave">나가기</button><div class="vchips">' + chips + '</div></div>';
+    }
+    function barBtn() { return on ? '<button class="ib micb' + (mic ? ' live' : '') + '" data-act="mic" aria-label="마이크">' + (mic ? '🎤' : '🔇') + '</button>' : ''; }
+    function refresh() {
+      var vb = $('voicebox'); if (vb) vb.innerHTML = html();
+      var bs = document.querySelectorAll('.micslot'); for (var i = 0; i < bs.length; i++) bs[i].innerHTML = barBtn();
+    }
+    return {
+      on: function () { return on; }, join: join, leave: leave, toggleMic: toggleMic, sig: onSig, html: html, barBtn: barBtn,
+      gone: function (pid) { drop(pid); delete known[pid]; refresh(); },
+      tell: function () { if (on && !busy) sig('', 'st'); },
+      reset: function () { leave(true); known = {}; },
+      debug: function () { return { on: on, mic: mic, peers: peers, known: known }; }
+    };
+  })();
   // ── 채팅 ──
   function chatBtn(cls) { return '<button class="' + cls + ' chatb" data-act="chat">채팅<i class="badge' + (unread ? ' on' : '') + '">' + (unread > 9 ? '9+' : unread) + '</i></button>'; }
   function chatBadge() { var bs = document.querySelectorAll('.chatb .badge'); for (var i = 0; i < bs.length; i++) { bs[i].textContent = unread > 9 ? '9+' : unread; bs[i].classList.toggle('on', unread > 0); } }
@@ -2345,7 +2473,7 @@ try{
         html = close + '<h2>기록</h2><div class="loglist">' + (S.log || []).map(function (l) { return '<span class="k-' + l.k + '">' + esc(l.m) + '</span>'; }).join('') + '</div>';
         break;
       case 'chat':
-        html = close + '<h2>채팅</h2><div class="msgs" id="msgs"></div><div class="share"><input id="say" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="메시지"><button class="btn pri sm" data-act="say">보내기</button></div>';
+        html = close + '<h2>채팅 · 음성</h2><div id="voicebox">' + Voice.html() + '</div><div class="msgs" id="msgs"></div><div class="share"><input id="say" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="메시지"><button class="btn pri sm" data-act="say">보내기</button></div>';
         break;
       case 'intro': html = introHTML(); break;
       case 'over': html = overHTML(); break;
@@ -2470,6 +2598,9 @@ try{
       case 'close': closeSheet(); break;
       case 'chat': openSheet('chat'); break;
       case 'say': say(); break;
+      case 'vjoin': Voice.join(); break;
+      case 'vleave': Voice.leave(); break;
+      case 'mic': Voice.toggleMic(); break;
       case 'share': share(); break;
       case 'copy':
         var inp = $('shareUrl');
@@ -2586,7 +2717,7 @@ try{
   if (first && my.name) enter(first, false);
   else { if (first) invite = first.code; render(); }
 
-  window.__bang = { get S() { return S; }, get room() { return room; }, get net() { return net; }, get pres() { return pres; }, get meta() { return meta; }, my: my, ui: ui };
+  window.__bang = { Voice: Voice, get S() { return S; }, get room() { return room; }, get net() { return net; }, get pres() { return pres; }, get meta() { return meta; }, my: my, ui: ui };
 })();
 
 </script>
